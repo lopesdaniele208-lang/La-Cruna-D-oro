@@ -2592,14 +2592,16 @@
       if (!dot || !label || !sub) return;
 
       if (session && session.user && session.user.email) {
-        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0';
-        label.textContent = session.user.email;
-        sub.textContent = 'Connesso · Tocca per disconnettere';
-      } else {
-        dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-300 shrink-0';
-        label.textContent = 'Accedi al Cloud';
-        sub.textContent = 'Sincronizzazione tra dispositivi';
-      }
+      dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0';
+      label.textContent = session.user.email;
+      sub.textContent = 'Connesso · Tocca per disconnettere';
+      updateCloudStatusBadge(navigator.onLine ? 'synced' : 'offline');
+    } else {
+      dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-300 shrink-0';
+      label.textContent = 'Accedi al Cloud';
+      sub.textContent = 'Sincronizzazione tra dispositivi';
+      updateCloudStatusBadge(navigator.onLine ? 'local' : 'offline');
+    }
     }
 
     async function ensureSupabaseSession(email = null, password = null) {
