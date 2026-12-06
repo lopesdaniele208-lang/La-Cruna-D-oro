@@ -1,0 +1,2681 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>La cruna d'oro — Banco Digitale</title>
+
+  <!-- Configurazione PWA & Installabilità -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <meta name="theme-color" content="#0F172A" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="La cruna d'oro" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./app.css" />
+
+  <style>
+    body {
+      background-color: #F7F3EA;
+      color: #0F172A;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .card-shadow {
+      box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.07), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+    }
+    .gold-gradient {
+      background: linear-gradient(135deg, #C9A02C 0%, #9E730B 100%);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    header { padding-top: env(safe-area-inset-top); }
+    button:not(:disabled) { cursor: pointer; }
+    @media (max-width: 1023px) {
+      main { padding-bottom: calc(6rem + env(safe-area-inset-bottom)) !important; }
+      #toast { left: 1rem; right: 1rem; bottom: calc(5.5rem + env(safe-area-inset-bottom)) !important; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-gold-400/30">
+
+  <!-- HEADER PRINCIPALE -->
+  <header class="bg-navy-900 text-ivory-50 sticky top-0 z-30 shadow-lg border-b border-gold-500/30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+
+        <!-- Logo Cliccabile con Tendina di Navigazione + CTA Mobile -->
+        <div class="flex items-center justify-between">
+          <div class="relative" id="brandDropdownWrapper">
+            <button
+              type="button"
+              id="brandMenuBtn"
+              onclick="toggleBrandMenu(event)"
+              aria-expanded="false"
+              aria-haspopup="true"
+              class="flex items-center gap-2.5 text-left group p-1.5 -ml-1.5 rounded-2xl hover:bg-navy-800/90 focus:outline-none focus:ring-2 focus:ring-gold-400 transition"
+            >
+              <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl gold-gradient flex items-center justify-center shadow-md shrink-0 border border-ivory-100/20 group-hover:scale-[1.03] transition">
+                <img src="./icon.svg" alt="" class="w-full h-full rounded-2xl" />
+              </div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h1 class="font-serif italic text-lg whitespace-nowrap sm:text-3xl font-bold tracking-tight text-gold-400 group-hover:text-gold-400 transition">
+                    La Cruna d'Oro
+                  </h1>
+                  <span class="hidden sm:inline-flex items-center justify-center w-7 h-7 rounded-lg bg-navy-800 border border-gold-400/30 text-gold-400 group-hover:bg-gold-500/20 transition">
+                    <svg id="brandChevron" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                    </svg>
+                  </span>
+                  <span id="activeSectionPill" class="hidden md:inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-gold-500/20 text-gold-400 border border-gold-400/30">
+                    Bacheca Lavori
+                  </span>
+                </div>
+                <p id="headerShopStatusLine" class="text-xs sm:text-sm text-ivory-300 mt-0.5">
+                  Sartoria &amp; Merceria · Carini
+                </p>
+              </div>
+            </button>
+
+            <!-- MENU A TENDINA DEL LOGO -->
+            <div
+              id="brandDropdownMenu"
+              class="hidden absolute left-0 mt-2.5 w-80 sm:w-96 rounded-2xl bg-ivory-50 text-navy-900 shadow-2xl border-2 border-gold-500/40 overflow-hidden z-50"
+            >
+              <div class="bg-navy-900 px-4 py-3 border-b border-gold-500/30 flex items-center justify-between">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-gold-400">Artigianato sartoriale</span>
+                <span class="text-xs text-ivory-300">by Laura Spina</span>
+              </div>
+
+              <div class="p-2.5 space-y-1.5">
+                <!-- Voce 1: Bacheca Lavori -->
+                <button
+                  type="button"
+                  onclick="selectMenuSection('board')"
+                  id="menuItem-board"
+                  class="w-full flex items-center gap-3.5 p-3.5 rounded-xl text-left transition bg-ivory-200/80 border border-ivory-300"
+                >
+                  <div class="w-11 h-11 rounded-xl bg-navy-900 text-gold-400 flex items-center justify-center shrink-0">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z" />
+                    </svg>
+                  </div>
+                  <div class="flex-1">
+                    <p class="font-extrabold text-base text-navy-900">Bacheca Lavori</p>
+                    <p class="text-xs text-slate-600">Riparazioni in corso, prove e ritiri</p>
+                  </div>
+                </button>
+
+                <!-- Voce 2: Agenda Settimanale Consegne & Prove -->
+                <button
+                  type="button"
+                  onclick="selectMenuSection('agenda')"
+                  id="menuItem-agenda"
+                  class="w-full flex items-center gap-3.5 p-3.5 rounded-xl text-left transition hover:bg-amber-50 border border-transparent hover:border-gold-500/30"
+                >
+                  <div class="w-11 h-11 rounded-xl bg-navy-900 text-gold-400 flex items-center justify-center shrink-0 border border-gold-400/30">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                    </svg>
+                  </div>
+                  <div class="flex-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <p class="font-extrabold text-base text-navy-900">Agenda Settimanale</p>
+                      <span id="menuAgendaCount" class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-gold-600 border border-gold-500/30">0</span>
+                    </div>
+                    <p class="text-xs text-slate-600">Consegne, prove, festività e ferie</p>
+                  </div>
+                </button>
+
+                <!-- Voce 3: Listino Prezzi Riparazioni -->
+                <button
+                  type="button"
+                  onclick="selectMenuSection('pricelist')"
+                  id="menuItem-pricelist"
+                  class="w-full flex items-center gap-3.5 p-3.5 rounded-xl text-left transition hover:bg-amber-50 border border-transparent hover:border-gold-500/30"
+                >
+                  <div class="w-11 h-11 rounded-xl gold-gradient text-navy-950 flex items-center justify-center shrink-0 shadow-sm">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
+                    </svg>
+                  </div>
+                  <div class="flex-1">
+                    <p class="font-extrabold text-base text-navy-900">Listino Prezzi Riparazioni</p>
+                    <p class="text-xs text-slate-600">Tariffe per categoria, modifica &amp; uso rapido</p>
+                  </div>
+                </button>
+
+                <!-- Voce 4: Archivio Consegnati -->
+                <button
+                  type="button"
+                  onclick="selectMenuSection('archive')"
+                  id="menuItem-archive"
+                  class="w-full flex items-center gap-3.5 p-3.5 rounded-xl text-left transition hover:bg-slate-100 border border-transparent hover:border-slate-300"
+                >
+                  <div class="w-11 h-11 rounded-xl bg-slate-200 text-slate-800 flex items-center justify-center shrink-0">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
+                    </svg>
+                  </div>
+                  <div class="flex-1">
+                    <div class="flex items-center justify-between">
+                      <p class="font-extrabold text-base text-navy-900">Archivio Consegnati</p>
+                      <span id="menuArchiveCount" class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-slate-200 text-slate-800">0</span>
+                    </div>
+                    <p class="text-xs text-slate-600">Storico capi già ritirati e saldati</p>
+                  </div>
+                </button>
+              </div>
+
+              <div class="bg-ivory-100 px-4 py-2.5 border-t border-ivory-300 space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <div class="flex gap-3">
+                    <button type="button" onclick="closeBrandMenu(); exportBackup();" class="text-xs font-bold text-navy-900 underline underline-offset-4 py-2">Salva backup</button>
+                    <button type="button" onclick="closeBrandMenu(); document.getElementById('backupFile').click();" class="text-xs font-bold text-slate-600 underline underline-offset-4 py-2">Ripristina backup</button>
+                    <button type="button" onclick="closeBrandMenu(); promptSupabaseLogin();" class="text-xs font-bold text-gold-600 underline underline-offset-4 py-2">Accedi al Cloud</button>
+                  </div>
+                  <button
+                    type="button"
+                    onclick="closeBrandMenu()"
+                    class="text-xs font-extrabold text-navy-900 px-2.5 py-1 rounded-lg bg-ivory-200 hover:bg-ivory-300"
+                  >
+                    Chiudi
+                  </button>
+                </div>
+                <p id="backupStatusInfo" class="text-[11px] font-semibold text-slate-600">Ultimo backup: Mai effettuato</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pulsante Nuova Scheda Mobile/Tablet -->
+          <button onclick="openModal()" class="lg:hidden shrink-0 inline-flex items-center gap-1.5 px-3 py-3 rounded-xl gold-gradient text-navy-950 font-extrabold text-sm sm:text-base shadow-md active:scale-95 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span>Nuova</span>
+          </button>
+        </div>
+
+        <!-- Barra di Ricerca + CTA Desktop -->
+        <div class="flex items-center gap-3 flex-1 lg:max-w-xl lg:justify-end">
+          <div class="relative flex-1">
+            <span class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-ivory-300">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </span>
+            <input
+              type="text"
+              id="searchInput"
+              oninput="handleSearch()"
+              placeholder="Cerca cliente, capo, listino..."
+              class="w-full pl-12 pr-10 py-3.5 rounded-xl bg-navy-800 border border-ivory-100/20 text-ivory-50 placeholder-ivory-300/75 text-base focus:outline-none focus:ring-2 focus:ring-gold-400 focus:border-transparent transition"
+            />
+            <button
+              id="clearSearchBtn"
+              onclick="clearSearch()"
+              title="Cancella ricerca"
+              class="hidden absolute inset-y-0 right-0 pr-3.5 flex items-center text-ivory-300 hover:text-white"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <button onclick="openModal()" class="hidden lg:inline-flex items-center gap-2.5 px-6 py-3.5 rounded-xl gold-gradient text-navy-950 font-extrabold text-base shadow-md hover:brightness-105 active:scale-95 transition shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span>Nuova Scheda</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENUTO PRINCIPALE -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- ===================================================================== -->
+    <!-- VISTA 1: BACHECA LAVORI & ARCHIVIO CONSEGNATI                         -->
+    <!-- ===================================================================== -->
+    <div id="ordersWorkspace" class="space-y-6">
+
+      <!-- RIEPILOGO RAPIDO BANCO -->
+      <section aria-label="Riepilogo laboratorio" class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+        <div class="bg-ivory-50 rounded-2xl p-4 sm:p-5 border border-ivory-300 card-shadow flex items-center justify-between">
+          <div>
+            <p class="text-xs sm:text-sm font-bold text-slate-600">Lavori Attivi</p>
+            <p id="statAttivi" class="text-3xl font-extrabold text-navy-900 mt-1">0</p>
+            <p class="text-xs font-medium text-slate-500 mt-0.5">In attesa o in cucitura</p>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-navy-900/5 text-navy-900 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 10-4.243 4.243 3 3 0 004.243-4.243zm0-5.758a3 3 0 10-4.243-4.243 3 3 0 004.243 4.243z" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="bg-ivory-50 rounded-2xl p-4 sm:p-5 border border-plum-200 card-shadow flex items-center justify-between">
+          <div>
+            <p class="text-xs sm:text-sm font-bold text-plum-800">Prove Intermedie</p>
+            <p id="statProve" class="text-3xl font-extrabold text-plum-700 mt-1">0</p>
+            <p class="text-xs font-medium text-plum-800/80 mt-0.5">Capi da far provare</p>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-plum-100 text-plum-700 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="bg-ivory-50 rounded-2xl p-4 sm:p-5 border border-emerald-300 card-shadow flex items-center justify-between">
+          <div>
+            <p class="text-xs sm:text-sm font-bold text-emerald-900">Pronti al Ritiro</p>
+            <div class="flex items-baseline gap-2 mt-1">
+              <p id="statPronti" class="text-3xl font-extrabold text-emerald-700">0</p>
+              <span id="statRitiriOggiBadge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900">
+                0 oggi
+              </span>
+            </div>
+            <p class="text-xs font-medium text-emerald-800/80 mt-0.5">Finiti sul binario</p>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="bg-ivory-50 rounded-2xl p-4 sm:p-5 border border-gold-500/40 card-shadow flex items-center justify-between">
+          <div>
+            <p class="text-xs sm:text-sm font-bold text-gold-600">Saldi da Riscuotere</p>
+            <p id="statResiduo" class="text-2xl sm:text-3xl font-extrabold text-navy-900 mt-1">€ 0,00</p>
+            <p class="text-xs font-medium text-slate-500 mt-0.5">Su capi non consegnati</p>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-amber-100 text-gold-600 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.25 7.756a4.5 4.5 0 100 8.488M7.5 10.5h5.25m-5.25 3h5.25M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- BARRA FILTRI STATI OPERATIVI -->
+      <section id="operationalFilterBar" class="bg-ivory-50 p-3.5 sm:p-4 rounded-2xl border border-ivory-300 card-shadow space-y-3">
+        <div id="filterTabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button data-status="Tutti Attivi" onclick="setFilter('Tutti Attivi')" class="filter-btn px-4 py-3 rounded-xl text-sm sm:text-base font-bold whitespace-nowrap transition bg-navy-900 text-ivory-50 shadow-sm">
+            Tutti Attivi <span class="ml-1 text-xs opacity-85" id="count-Tutti Attivi">(0)</span>
+          </button>
+
+          <button data-status="In attesa" onclick="setFilter('In attesa')" class="filter-btn px-4 py-3 rounded-xl text-sm sm:text-base font-bold whitespace-nowrap transition bg-ivory-100 text-slate-800 hover:bg-ivory-200">
+            In Attesa <span class="ml-1 text-xs opacity-80" id="count-In attesa">(0)</span>
+          </button>
+
+          <button data-status="In lavorazione" onclick="setFilter('In lavorazione')" class="filter-btn px-4 py-3 rounded-xl text-sm sm:text-base font-bold whitespace-nowrap transition bg-ivory-100 text-slate-800 hover:bg-ivory-200">
+            In Lavorazione <span class="ml-1 text-xs opacity-80" id="count-In lavorazione">(0)</span>
+          </button>
+
+          <button data-status="Prova Intermedia" onclick="setFilter('Prova Intermedia')" class="filter-btn px-4 py-3 rounded-xl text-sm sm:text-base font-bold whitespace-nowrap transition bg-plum-50 text-plum-900 border border-plum-200 hover:bg-plum-100">
+            Prova Intermedia <span class="ml-1 text-xs opacity-85" id="count-Prova Intermedia">(0)</span>
+          </button>
+
+          <button data-status="Pronto" onclick="setFilter('Pronto')" class="filter-btn px-4 py-3 rounded-xl text-sm sm:text-base font-bold whitespace-nowrap transition bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100">
+            Pronto <span class="ml-1 text-xs opacity-85" id="count-Pronto">(0)</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-ivory-200 text-xs sm:text-sm">
+          <div id="activeViewBanner" class="flex items-center gap-2 font-bold text-navy-900">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-gold-500"></span>
+            <span id="viewSubtitle">Bacheca Lavori Attivi — ordini sul banco da gestire</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <button id="clearDateFilterBtn" onclick="clearDateFilter()" class="hidden px-3 py-1 rounded-lg bg-amber-100 text-gold-600 font-extrabold hover:bg-amber-200 transition">
+              Rimuovi filtro data
+            </button>
+            <button id="switchToArchiveLink" onclick="selectMenuSection('archive')" class="font-bold text-slate-600 hover:text-navy-900 underline underline-offset-4 transition">
+              Vai all'Archivio Consegnati (<span id="archiveInlineCount">0</span>)
+            </button>
+            <button id="switchToBoardLink" onclick="selectMenuSection('board')" class="hidden font-extrabold text-navy-900 hover:text-gold-600 underline underline-offset-4 transition">
+              Torna alla Bacheca Lavori Attivi
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- GRIGLIA SCHEDE LAVORO -->
+      <section aria-label="Elenco schede lavoro">
+        <div id="ordersGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"></div>
+
+        <div id="emptyState" class="hidden bg-ivory-50 rounded-3xl border-2 border-dashed border-ivory-300 p-10 sm:p-14 text-center space-y-4">
+          <div class="w-16 h-16 rounded-2xl bg-ivory-200 text-navy-900 mx-auto flex items-center justify-center">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+            </svg>
+          </div>
+          <h2 id="emptyStateTitle" class="font-serif text-2xl font-bold text-navy-900">Nessuna scheda trovata</h2>
+          <p id="emptyStateDesc" class="text-slate-600 max-w-md mx-auto text-base">
+            Non ci sono riparazioni corrispondenti al filtro o alla ricerca attuale.
+          </p>
+          <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
+            <button onclick="resetFiltersAndSearch()" class="px-5 py-3 rounded-xl bg-ivory-200 hover:bg-ivory-300 text-navy-900 font-bold text-sm sm:text-base transition">
+              Mostra tutte le schede
+            </button>
+            <button onclick="openModal()" class="px-6 py-3 rounded-xl gold-gradient text-navy-950 font-extrabold text-sm sm:text-base shadow-sm hover:brightness-105 transition">
+              + Crea Nuova Scheda
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- VISTA 2: AGENDA SETTIMANALE CONSEGNE, PROVE, FESTIVITÀ & FERIE        -->
+    <!-- ===================================================================== -->
+    <div id="agendaWorkspace" class="hidden space-y-6">
+
+      <!-- Intestazione Agenda & Navigazione Settimana -->
+      <section class="bg-ivory-50 rounded-3xl p-5 sm:p-7 border border-gold-500/40 card-shadow space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-ivory-200 pb-5">
+          <div>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <span class="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-navy-900 text-gold-400">
+                Calendario Laboratorio
+              </span>
+              <span id="agendaWeekRangeLabel" class="text-sm font-extrabold text-slate-600"></span>
+            </div>
+            <h2 class="font-serif text-2xl sm:text-3xl font-bold text-navy-900 mt-2">
+              Agenda Settimanale Consegne &amp; Prove
+            </h2>
+            <p class="text-sm sm:text-base text-slate-600 mt-1">
+              Calibrata sugli orari de <strong>La cruna d'oro</strong>, con esclusione automatica delle festività italiane e delle giornate di chiusura/ferie.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onclick="shiftAgendaWeek(-1)"
+              class="px-4 py-3 rounded-xl bg-ivory-200 hover:bg-ivory-300 text-navy-900 font-extrabold text-sm transition"
+            >
+              ← Sett. Prec.
+            </button>
+            <button
+              type="button"
+              onclick="resetAgendaWeekToCurrent()"
+              class="px-4 py-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-ivory-50 font-extrabold text-sm transition"
+            >
+              Questa Settimana
+            </button>
+            <button
+              type="button"
+              onclick="shiftAgendaWeek(1)"
+              class="px-4 py-3 rounded-xl bg-ivory-200 hover:bg-ivory-300 text-navy-900 font-extrabold text-sm transition"
+            >
+              Sett. Succ. →
+            </button>
+            <button
+              type="button"
+              onclick="openShopScheduleModal()"
+              class="px-4 py-3 rounded-xl gold-gradient text-navy-950 font-extrabold text-sm shadow-xs hover:brightness-105 transition"
+            >
+              Orari &amp; Ferie Negozio
+            </button>
+          </div>
+        </div>
+
+        <!-- Legenda Carico Giornaliero & Festività -->
+        <div class="flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+          <div class="flex flex-wrap items-center gap-4">
+            <span class="inline-flex items-center gap-2 font-bold text-emerald-900">
+              <span class="w-3 h-3 rounded-full bg-emerald-600"></span> Consegne previste
+            </span>
+            <span class="inline-flex items-center gap-2 font-bold text-plum-900">
+              <span class="w-3 h-3 rounded-full bg-plum-700"></span> Prove in programma
+            </span>
+            <span class="inline-flex items-center gap-2 font-bold text-bordeaux-600">
+              <span class="w-3 h-3 rounded-full bg-bordeaux-600"></span> Festivo / Ferie / Chiuso
+            </span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
+            <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200">0–2: Libero</span>
+            <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-gold-600 border border-gold-500/30">3–4: Moderato</span>
+            <span class="px-2.5 py-1 rounded-lg bg-rose-50 text-bordeaux-600 border border-rose-200">5+: Saturo</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Griglia 7 Giorni (Lunedì - Domenica) -->
+      <section aria-label="Calendario giornaliero" id="weeklyAgendaGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3.5"></section>
+
+      <!-- Riepilogo Giornate di Chiusura / Ferie Inserite -->
+      <section class="bg-ivory-50 rounded-3xl p-5 sm:p-6 border border-ivory-300 card-shadow space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="font-serif text-xl font-bold text-navy-900">Giornate Libere, Ferie &amp; Chiusure Straordinarie</h3>
+            <p class="text-xs sm:text-sm text-slate-600">Le date inserite qui vengono bloccate sul calendario e saltate nel calcolo automatico delle consegne.</p>
+          </div>
+          <button
+            type="button"
+            onclick="openShopScheduleModal()"
+            class="px-4 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-ivory-50 font-extrabold text-xs sm:text-sm transition self-start sm:self-auto"
+          >
+            + Aggiungi Giornata Libera / Ferie
+          </button>
+        </div>
+        <div id="customClosuresList" class="flex flex-wrap gap-2.5"></div>
+      </section>
+
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- VISTA 3: LISTINO PREZZI RIPARAZIONI                                   -->
+    <!-- ===================================================================== -->
+    <div id="pricelistWorkspace" class="hidden space-y-6">
+
+      <section class="bg-ivory-50 rounded-3xl p-5 sm:p-7 border border-gold-500/40 card-shadow space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-ivory-200 pb-5">
+          <div>
+            <div class="flex items-center gap-2.5">
+              <span class="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-gold-500/20 text-gold-600 border border-gold-500/30">
+                Tariffario Sartoria
+              </span>
+              <span id="priceListTotalCount" class="text-xs font-bold text-slate-500">0 voci attive</span>
+            </div>
+            <h2 class="font-serif text-2xl sm:text-3xl font-bold text-navy-900 mt-2">
+              Listino Prezzi Riparazioni
+            </h2>
+            <p class="text-sm sm:text-base text-slate-600 mt-1">
+              Consulta le tariffe per categoria, modifica i prezzi al volo o invia una voce direttamente in una <strong>Nuova Scheda</strong>.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onclick="openPriceModal()"
+              class="inline-flex items-center gap-2 px-5 py-3 rounded-xl gold-gradient text-navy-950 font-extrabold text-sm sm:text-base shadow-sm hover:brightness-105 transition"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              <span>Nuova Voce Listino</span>
+            </button>
+            <button
+              type="button"
+              onclick="selectMenuSection('board')"
+              class="px-4 py-3 rounded-xl bg-ivory-200 hover:bg-ivory-300 text-navy-900 font-bold text-sm sm:text-base transition"
+            >
+              Torna alla Bacheca
+            </button>
+          </div>
+        </div>
+
+        <div id="priceCategoryTabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button type="button" data-pcat="Tutte" onclick="setPriceCategory('Tutte')" class="pcat-btn px-4 py-2.5 rounded-xl text-sm font-extrabold whitespace-nowrap transition bg-navy-900 text-ivory-50">
+            Tutte le Categorie
+          </button>
+          <button type="button" data-pcat="Pantaloni & Gonne" onclick="setPriceCategory('Pantaloni & Gonne')" class="pcat-btn px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition bg-ivory-100 text-slate-800 hover:bg-ivory-200">
+            Pantaloni &amp; Gonne
+          </button>
+          <button type="button" data-pcat="Giacche & Cappotti" onclick="setPriceCategory('Giacche & Cappotti')" class="pcat-btn px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition bg-ivory-100 text-slate-800 hover:bg-ivory-200">
+            Giacche &amp; Cappotti
+          </button>
+          <button type="button" data-pcat="Abiti & Cerimonia" onclick="setPriceCategory('Abiti & Cerimonia')" class="pcat-btn px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition bg-ivory-100 text-slate-800 hover:bg-ivory-200">
+            Abiti &amp; Cerimonia
+          </button>
+          <button type="button" data-pcat="Cerniere, Bottoni & Rammendi" onclick="setPriceCategory('Cerniere, Bottoni & Rammendi')" class="pcat-btn px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition bg-ivory-100 text-slate-800 hover:bg-ivory-200">
+            Cerniere, Bottoni &amp; Rammendi
+          </button>
+        </div>
+      </section>
+
+      <p class="px-4 py-3 rounded-2xl bg-amber-50 border border-amber-300 text-sm font-bold text-navy-900">I prezzi precaricati sono solo esempi: controllali e correggili prima di comunicarli ai clienti.</p>
+
+      <section id="priceListContainer" class="space-y-6"></section>
+
+      <div id="priceEmptyState" class="hidden bg-ivory-50 rounded-3xl border-2 border-dashed border-ivory-300 p-10 text-center space-y-3">
+        <h3 class="font-serif text-xl font-bold text-navy-900">Nessuna voce di listino trovata</h3>
+        <p class="text-slate-600 text-sm sm:text-base">Prova a cambiare categoria o a svuotare la casella di ricerca.</p>
+        <button type="button" onclick="resetPriceFilters()" class="px-5 py-2.5 rounded-xl bg-ivory-200 hover:bg-ivory-300 text-navy-900 font-bold text-sm transition">
+          Mostra tutto il listino
+        </button>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODALE ORARI NEGOZIO, FESTIVITÀ & GIORNATE LIBERE / FERIE             -->
+  <!-- ===================================================================== -->
+  <div id="shopScheduleModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-navy-950/75 backdrop-blur-xs overflow-y-auto">
+    <div class="bg-ivory-50 w-full max-w-2xl rounded-3xl shadow-2xl border border-gold-500/40 overflow-hidden my-auto">
+      <div class="bg-navy-900 text-ivory-50 px-6 py-4 flex items-center justify-between">
+        <div>
+          <h2 class="font-serif text-xl sm:text-2xl font-bold text-gold-400">Orari Apertura &amp; Ferie Negozio</h2>
+          <p class="text-xs sm:text-sm text-ivory-300">Imposta gli orari settimanali e le giornate di chiusura forzata</p>
+        </div>
+        <button onclick="closeShopScheduleModal()" class="w-10 h-10 rounded-xl bg-navy-800 hover:bg-navy-800/80 text-ivory-200 flex items-center justify-center transition" aria-label="Chiudi finestra orari">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 sm:p-6 space-y-6 max-h-[82vh] overflow-y-auto">
+        <!-- Sezione A: Orari settimanali -->
+        <form onsubmit="saveShopHours(event)" class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-navy-900">1. Orari Settimanali Standard</h3>
+            <span class="text-xs text-slate-500">Deseleziona i giorni di chiusura fissa</span>
+          </div>
+          <div id="weeklyHoursEditor" class="space-y-2"></div>
+          <div class="flex justify-end pt-1">
+            <button type="submit" class="px-5 py-2.5 rounded-xl gold-gradient text-navy-950 font-extrabold text-sm shadow-xs hover:brightness-105 transition">
+              Salva Orari Settimanali
+            </button>
+          </div>
+        </form>
+
+        <hr class="border-ivory-300" />
+
+        <!-- Sezione B: Aggiungi giornata libera / ferie / chiusura forzata -->
+        <form onsubmit="addCustomClosure(event)" class="bg-ivory-100 p-4 rounded-2xl border border-ivory-300 space-y-3">
+          <h3 class="text-sm font-extrabold uppercase tracking-wider text-navy-900">2. Aggiungi Giornata Libera / Ferie / Chiusura Forzata</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="closureStartDate" class="block text-xs font-bold text-slate-700 mb-1">Dal giorno *</label>
+              <input type="date" id="closureStartDate" required class="w-full px-3 py-2.5 rounded-xl bg-white border border-ivory-300 text-navy-900 text-sm focus:outline-none focus:ring-2 focus:ring-gold-500" />
+            </div>
+            <div>
+              <label for="closureEndDate" class="block text-xs font-bold text-slate-700 mb-1">Al giorno (opz. per ferie)</label>
+              <input type="date" id="closureEndDate" class="w-full px-3 py-2.5 rounded-xl bg-white border border-ivory-300 text-navy-900 text-sm focus:outline-none focus:ring-2 focus:ring-gold-500" />
+            </div>
+            <div>
+              <label for="closureReason" class="block text-xs font-bold text-slate-700 mb-1">Motivo (opz.)</label>
+              <input type="text" id="closureReason" placeholder="Es. Ferie, Impegno, Festa..." class="w-full px-3 py-2.5 rounded-xl bg-white border border-ivory-300 text-navy-900 text-sm focus:outline-none focus:ring-2 focus:ring-gold-500" />
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-bordeaux-600 hover:bg-bordeaux-700 text-white font-extrabold text-sm transition">
+              + Blocca Giornata / Periodo
+            </button>
+          </div>
+        </form>
+
+        <!-- Elenco chiusure inserite -->
+        <div class="space-y-2">
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Chiusure straordinarie attive</h4>
+          <div id="modalClosuresList" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALE CREA / MODIFICA SCHEDA LAVORO                                  -->
+  <!-- ===================================================================== -->
+  <div id="orderModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-navy-950/75 backdrop-blur-xs overflow-y-auto">
+    <div class="bg-ivory-50 w-full max-w-2xl rounded-3xl shadow-2xl border border-gold-500/40 overflow-hidden my-auto">
+      <div class="bg-navy-900 text-ivory-50 px-6 py-4 flex items-center justify-between">
+        <div>
+          <h2 id="modalTitle" class="font-serif text-xl sm:text-2xl font-bold text-gold-400">Nuova Scheda Lavoro</h2>
+          <p class="text-xs sm:text-sm text-ivory-300">Compila i dati del capo, prove, consegna e acconto</p>
+        </div>
+        <button onclick="closeModal()" class="w-10 h-10 rounded-xl bg-navy-800 hover:bg-navy-800/80 text-ivory-200 flex items-center justify-center transition" aria-label="Chiudi finestra">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="orderForm" onsubmit="saveOrder(event)" class="p-5 sm:p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+        <input type="hidden" id="orderId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="customerName" class="block text-sm font-bold text-navy-900 mb-1">Nome Cliente *</label>
+            <input type="text" id="customerName" required placeholder="Es. Maria Rossi" class="w-full px-4 py-3 rounded-xl bg-white border border-ivory-300 text-navy-900 text-base focus:outline-none focus:ring-2 focus:ring-gold-500" />
+          </div>
+          <div>
+            <label for="customerPhone" class="block text-sm font-bold text-navy-900 mb-1">Telefono</label>
+            <input type="tel" id="customerPhone" placeholder="Es. 333 1234567" class="w-full px-4 py-3 rounded-xl bg-white border border-ivory-300 text-navy-900 text-base focus:outline-none focus:ring-2 focus:ring-gold-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="garmentType" class="block text-sm font-bold text-navy-900 mb-1">Capo *</label>
+            <input type="text" id="garmentType" required placeholder="Es. Pantalone classico, Abito sera..." class="w-full px-4 py-3 rounded-xl bg-white border border-ivory-300 text-navy-900 text-base focus:outline-none focus:ring-2 focus:ring-gold-500" />
+          </div>
+          <div>
+            <label for="repairDescription" class="block text-sm font-bold text-navy-900 mb-1">Riparazione / Lavorazione *</label>
+            <input type="text" id="repairDescription" required placeholder="Es. Orlo a mano, stringere vita..." class="w-full px-4 py-3 rounded-xl bg-white border border-ivory-300 text-navy-900 text-base focus:outline-none focus:ring-2 focus:ring-gold-500" />
+          </div>
+        </div>
+
+        <div>
+          <label for="measurements" class="block text-sm font-bold text-navy-900 mb-1">Misure &amp; Appunti Sartoriali</label>
+          <textarea id="measurements" rows="2" placeholder="Es. Lunghezza 98 cm dal cavallo, risvolto 4 cm, spillo sul fianco sinistro..." class="w-full px-4 py-2.5 rounded-xl bg-white border border-ivory-300 text-navy-900 text-base focus:outline-none focus:ring-2 focus:ring-gold-500"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label for="status" class="block text-sm font-bold text-navy-900 mb-1">Stato Lavorazione</label>
+            <select id="status" class="w-full px-3.5 py-3 rounded-xl bg-white border border-ivory-300 text-navy-900 font-semibold text-base focus:outline-none focus:ring-2 focus:ring-gold-500">
+              <option value="In attesa">In attesa</option>
+              <option value="In lavorazione">In lavorazione</option>
+              <option value="Prova Intermedia">Prova Intermedia</option>
+              <option value="Pronto">Pronto</option>
+              <option value="Consegnato">Consegnato</option>
+            </select>
+          </div>
+          <div>
+            <label for="fittingDate" class="block text-sm font-bold text-navy-900 mb-1">Data Prova (opz.)</label>
+            <input type="date" id="fittingDate" oninput="validateModalDatesWarning()" class="w-full px-3.5 py-3 rounded-xl bg-white border border-ivory-300 text-navy-900 text-base focus:outline-none focus:ring-2 focus:ring-gold-500" />
+          </div>
+          <div>
+            <label for="deliveryDate" class="block text-sm font-bold text-navy-900 mb-1">Data Consegna *</label>
+            <input type="date" id="deliveryDate" required oninput="validateModalDatesWarning()" class="w-full px-3.5 py-3 rounded-xl bg-white border border-ivory-300 text-navy-900 text-base focus:outline-none focus:ring-2 focus:ring-gold-500" />
+          </div>
+        </div>
+
+        <!-- Avviso automatico se si sceglie un giorno chiuso / festivo / ferie -->
+        <div id="modalClosedDayWarning" class="hidden px-4 py-3 rounded-2xl bg-rose-50 border border-rose-300 text-bordeaux-600 text-xs sm:text-sm font-bold"></div>
+
+        <div class="bg-ivory-100 p-4 rounded-2xl border border-ivory-300 space-y-3">
+          <p class="text-xs font-extrabold uppercase tracking-wider text-navy-900">Importi &amp; Pagamento (€)</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-end">
+            <div>
+              <label for="totalPrice" class="block text-xs sm:text-sm font-bold text-slate-700 mb-1">Totale Lavoro (€)</label>
+              <input type="number" step="0.01" min="0" id="totalPrice" oninput="updateModalBalancePreview()" value="0" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-ivory-300 text-navy-900 font-bold text-base focus:outline-none focus:ring-2 focus:ring-gold-500" />
+            </div>
+            <div>
+              <label for="depositPaid" class="block text-xs sm:text-sm font-bold text-slate-700 mb-1">Acconto Versato (€)</label>
+              <input type="number" step="0.01" min="0" id="depositPaid" oninput="updateModalBalancePreview()" value="0" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-ivory-300 text-navy-900 font-bold text-base focus:outline-none focus:ring-2 focus:ring-gold-500" />
+            </div>
+            <div class="bg-white px-4 py-2.5 rounded-xl border border-ivory-300">
+              <span class="block text-xs font-bold text-slate-500">Residuo da Saldare</span>
+              <span id="modalBalancePreview" class="text-lg font-extrabold text-bordeaux-600">€ 0,00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">
+          <button type="button" onclick="closeModal()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-ivory-200 hover:bg-ivory-300 text-navy-900 font-bold text-base transition">
+            Annulla
+          </button>
+          <button type="submit" class="w-full sm:w-auto px-7 py-3 rounded-xl gold-gradient text-navy-950 font-extrabold text-base shadow-md hover:brightness-105 transition">
+            Salva Scheda
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALE CREA / MODIFICA VOCE LISTINO                                    -->
+  <!-- ===================================================================== -->
+  <div id="priceModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-navy-950/75 backdrop-blur-xs overflow-y-auto">
+    <div class="bg-ivory-50 w-full max-w-lg rounded-3xl shadow-2xl border border-gold-500/40 overflow-hidden my-auto">
+      <div class="bg-navy-900 text-ivory-50 px-6 py-4 flex items-center justify-between">
+        <div>
+          <h2 id="priceModalTitle" class="font-serif text-xl sm:text-2xl font-bold text-gold-400">Nuova Voce Listino</h2>
+          <p class="text-xs sm:text-sm text-ivory-300">Aggiungi o aggiorna una tariffa di riparazione</p>
+        </div>
+        <button onclick="closePriceModal()" class="w-10 h-10 rounded-xl bg-navy-800 hover:bg-navy-800/80 text-ivory-200 flex items-center justify-center transition" aria-label="Chiudi finestra listino">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="priceForm" onsubmit="savePriceItem(event)" class="p-5 sm:p-6 space-y-4">
+        <input type="hidden" id="priceItemId" />
+
+        <div>
+          <label for="priceCategory" class="block text-sm font-bold text-navy-900 mb-1">Categoria *</label>
+          <select id="priceCategory" required class="w-full px-4 py-3 rounded-xl bg-white border border-ivory-300 text-navy-900 font-semibold text-base focus:outline-none focus:ring-2 focus:ring-gold-500">
+            <option value="Pantaloni & Gonne">Pantaloni &amp; Gonne</option>
+            <option value="Giacche & Cappotti">Giacche &amp; Cappotti</option>
+            <option value="Abiti & Cerimonia">Abiti &amp; Cerimonia</option>
+            <option value="Cerniere, Bottoni & Rammendi">Cerniere, Bottoni &amp; Rammendi</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="priceServiceName" class="block text-sm font-bold text-navy-900 mb-1">Lavorazione / Servizio *</label>
+          <input type="text" id="priceServiceName" required placeholder="Es. Orlo pantalone con risvolto" class="w-full px-4 py-3 rounded-xl bg-white border border-ivory-300 text-navy-900 text-base focus:outline-none focus:ring-2 focus:ring-gold-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="priceAmount" class="block text-sm font-bold text-navy-900 mb-1">Prezzo (€) *</label>
+            <input type="number" step="0.01" min="0" id="priceAmount" required value="12.00" class="w-full px-4 py-3 rounded-xl bg-white border border-ivory-300 text-navy-900 font-extrabold text-base focus:outline-none focus:ring-2 focus:ring-gold-500" />
+          </div>
+          <div>
+            <label for="priceTurnaround" class="block text-sm font-bold text-navy-900 mb-1">Tempo indicativo</label>
+            <input type="text" id="priceTurnaround" placeholder="Es. 24-48 ore" class="w-full px-4 py-3 rounded-xl bg-white border border-ivory-300 text-navy-900 text-base focus:outline-none focus:ring-2 focus:ring-gold-500" />
+          </div>
+        </div>
+
+        <div>
+          <label for="priceNotes" class="block text-sm font-bold text-navy-900 mb-1">Note su tessuto o difficoltà</label>
+          <input type="text" id="priceNotes" placeholder="Es. Maggiorazione per seta, velluto o fodera" class="w-full px-4 py-3 rounded-xl bg-white border border-ivory-300 text-navy-900 text-base focus:outline-none focus:ring-2 focus:ring-gold-500" />
+        </div>
+
+        <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">
+          <button type="button" onclick="closePriceModal()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-ivory-200 hover:bg-ivory-300 text-navy-900 font-bold text-base transition">
+            Annulla
+          </button>
+          <button type="submit" class="w-full sm:w-auto px-7 py-3 rounded-xl gold-gradient text-navy-950 font-extrabold text-base shadow-md hover:brightness-105 transition">
+            Salva Voce
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODALE WHATSAPP -->
+  <div id="waModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 bg-navy-950/75 overflow-y-auto">
+    <div role="dialog" aria-modal="true" aria-labelledby="waTitle" class="bg-ivory-50 w-full max-w-md max-h-full overflow-y-auto rounded-3xl shadow-2xl p-5 space-y-4 my-auto">
+      <h3 id="waTitle" class="font-serif text-xl font-bold text-navy-900">Messaggio WhatsApp</h3>
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" data-wa="pronto" onclick="setWaType('pronto')" class="wa-type px-2 py-3 rounded-xl text-sm font-bold">Capo pronto</button>
+        <button type="button" data-wa="rinvio" onclick="setWaType('rinvio')" class="wa-type px-2 py-3 rounded-xl text-sm font-bold">Rimanda consegna</button>
+        <button type="button" data-wa="info" onclick="setWaType('info')" class="wa-type px-2 py-3 rounded-xl text-sm font-bold">Chiedi informazioni</button>
+      </div>
+      <div id="waDateBox" class="space-y-2">
+        <label for="waDate" class="block text-sm font-bold text-navy-900">Nuova data di consegna</label>
+        <input type="date" id="waDate" oninput="updateWaText()" class="w-full px-3 py-2.5 rounded-xl bg-white border border-ivory-300 text-base" />
+        <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" id="waUpdateDate" checked class="w-4 h-4" /> Aggiorna anche la scheda e l'agenda</label>
+        <p id="waDateWarning" class="text-sm font-bold text-bordeaux-600"></p>
+      </div>
+      <div>
+        <label for="waText" class="block text-sm font-bold text-navy-900 mb-1">Testo (puoi modificarlo)</label>
+        <textarea id="waText" rows="7" class="w-full px-3 py-2.5 rounded-xl bg-white border border-ivory-300 text-base"></textarea>
+      </div>
+      <div class="flex justify-end gap-3">
+        <button type="button" onclick="closeWaModal()" class="px-5 py-3 rounded-xl bg-ivory-200 font-bold">Annulla</button>
+        <button type="button" onclick="sendWhatsApp()" class="px-5 py-3 rounded-xl bg-[#25D366] text-navy-950 font-extrabold">Apri WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE CONFERMA PERSONALIZZATO -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-navy-950/75 backdrop-blur-xs">
+    <div class="bg-ivory-50 w-full max-w-md rounded-3xl shadow-2xl border border-ivory-300 p-6 space-y-5">
+      <div class="space-y-2">
+        <h3 id="confirmTitle" class="font-serif text-xl font-bold text-navy-900">Conferma operazione</h3>
+        <p id="confirmMessage" class="text-slate-600 text-base leading-relaxed"></p>
+      </div>
+      <div class="flex justify-end gap-3">
+        <button onclick="closeConfirmModal()" class="px-5 py-2.5 rounded-xl bg-ivory-200 hover:bg-ivory-300 text-navy-900 font-bold text-base transition">
+          Annulla
+        </button>
+        <button id="confirmActionBtn" class="px-5 py-2.5 rounded-xl bg-bordeaux-600 hover:bg-bordeaux-700 text-white font-extrabold text-base transition">
+          Conferma
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAVIGAZIONE SMARTPHONE -->
+  <nav aria-label="Sezioni" class="lg:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-4 bg-navy-900 border-t border-gold-500/30" style="padding-bottom: env(safe-area-inset-bottom)">
+    <button type="button" data-nav="board" onclick="selectMenuSection('board'); window.scrollTo(0,0);" class="nav-btn flex flex-col items-center gap-1 py-2.5 text-xs font-bold text-ivory-300">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z"/></svg>Bacheca
+    </button>
+    <button type="button" data-nav="agenda" onclick="selectMenuSection('agenda'); window.scrollTo(0,0);" class="nav-btn flex flex-col items-center gap-1 py-2.5 text-xs font-bold text-ivory-300">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M5 6h14v14H5zM5 10h14M9 3v4M15 3v4"/></svg>Agenda
+    </button>
+    <button type="button" data-nav="pricelist" onclick="selectMenuSection('pricelist'); window.scrollTo(0,0);" class="nav-btn flex flex-col items-center gap-1 py-2.5 text-xs font-bold text-ivory-300">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M17 7a6 6 0 100 10M5 10h8M5 14h8"/></svg>Listino
+    </button>
+    <button type="button" data-nav="archive" onclick="selectMenuSection('archive'); window.scrollTo(0,0);" class="nav-btn flex flex-col items-center gap-1 py-2.5 text-xs font-bold text-ivory-300">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4"/></svg>Archivio
+    </button>
+  </nav>
+  <input type="file" id="backupFile" accept=".json,application/json" class="hidden" onchange="importBackup(event)" />
+
+  <!-- TOAST NOTIFICA -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[60] hidden items-center gap-3 px-5 py-3.5 rounded-2xl bg-navy-900 text-ivory-50 border border-gold-400/40 shadow-2xl text-sm sm:text-base font-bold">
+    <span class="w-2.5 h-2.5 rounded-full bg-gold-400 shrink-0"></span>
+    <span id="toastMessage">Salvato</span>
+  </div>
+
+  <script>
+    // --- REGISTRAZIONE SERVICE WORKER PWA ---
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    const STORAGE_KEY = 'cruna_d_oro_orders_v1';
+    const PRICELIST_KEY = 'cruna_d_oro_pricelist_v1';
+    const SCHEDULE_KEY = 'cruna_d_oro_schedule_v1';
+
+    // Orari standard registrati online per "La Cruna D'Oro" (Carini):
+    // Lunedì - Venerdì: 08:30-13:00 / 15:30-18:00, Sabato e Domenica chiuso (modificabili dall'app)
+    const DEFAULT_SHOP_SCHEDULE = {
+      weeklyHours: {
+        1: { open: true, label: 'Lunedì', slots: '08:30–13:00 / 15:30–18:00' },
+        2: { open: true, label: 'Martedì', slots: '08:30–13:00 / 15:30–18:00' },
+        3: { open: true, label: 'Mercoledì', slots: '08:30–13:00 / 15:30–18:00' },
+        4: { open: true, label: 'Giovedì', slots: '08:30–13:00 / 15:30–18:00' },
+        5: { open: true, label: 'Venerdì', slots: '08:30–13:00 / 15:30–18:00' },
+        6: { open: false, label: 'Sabato', slots: 'Chiuso' },
+        0: { open: false, label: 'Domenica', slots: 'Chiuso' }
+      },
+      customClosures: [] // [{ id, startDate, endDate, reason }]
+    };
+
+    let shopSchedule = JSON.parse(JSON.stringify(DEFAULT_SHOP_SCHEDULE));
+
+    function loadShopSchedule() {
+      try {
+        const raw = localStorage.getItem(SCHEDULE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.weeklyHours) {
+            shopSchedule = {
+              weeklyHours: { ...DEFAULT_SHOP_SCHEDULE.weeklyHours, ...parsed.weeklyHours },
+              customClosures: Array.isArray(parsed.customClosures) ? parsed.customClosures : []
+            };
+          }
+        }
+      } catch (e) {
+        shopSchedule = JSON.parse(JSON.stringify(DEFAULT_SHOP_SCHEDULE));
+      }
+    }
+
+    function saveShopScheduleToStorage() {
+      writeData(SCHEDULE_KEY, shopSchedule);
+    trackChangeForBackup();
+    scheduleCloudPush();
+    }
+
+    // Calcolo Pasqua e festività nazionali italiane
+    function getEasterSunday(year) {
+      const a = year % 19;
+      const b = Math.floor(year / 100);
+      const c = year % 100;
+      const d = Math.floor(b / 4);
+      const e = b % 4;
+      const f = Math.floor((b + 8) / 25);
+      const g = Math.floor((b - f + 1) / 3);
+      const h = (19 * a + b - d - g + 15) % 30;
+      const i = Math.floor(c / 4);
+      const k = c % 4;
+      const l = (32 + 2 * e + 2 * i - h - k) % 7;
+      const m = Math.floor((a + 11 * h + 22 * l) / 451);
+      const month = Math.floor((h + l - 7 * m + 114) / 31);
+      const day = ((h + l - 7 * m + 114) % 31) + 1;
+      return new Date(year, month - 1, day);
+    }
+
+    function getItalianHolidayName(isoDate) {
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return null;
+      const year = parseInt(parts[0], 10);
+      const mmdd = `${parts[1]}-${parts[2]}`;
+
+      const fixedHolidays = {
+        '01-01': 'Capodanno',
+        '01-06': 'Epifania',
+        '04-25': 'Festa della Liberazione',
+        '05-01': 'Festa dei Lavoratori',
+        '06-02': 'Festa della Repubblica',
+        '08-15': 'Ferragosto',
+        '11-01': 'Ognissanti',
+        '12-08': 'Immacolata Concezione',
+        '12-25': 'Natale',
+        '12-26': 'Santo Stefano'
+      };
+      if (fixedHolidays[mmdd]) return fixedHolidays[mmdd];
+      if (mmdd === '10-04' && year >= 2026) return "San Francesco d'Assisi";
+
+      const easter = getEasterSunday(year);
+      const easterMonday = new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() + 1);
+      if (toIsoDate(easter) === isoDate) return 'Pasqua';
+      if (toIsoDate(easterMonday) === isoDate) return "Lunedì dell'Angelo";
+
+      return null;
+    }
+
+    function getCustomClosureReason(isoDate) {
+      for (const c of shopSchedule.customClosures) {
+        const end = c.endDate || c.startDate;
+        if (isoDate >= c.startDate && isoDate <= end) {
+          return c.reason || 'Giornata libera / Chiusura';
+        }
+      }
+      return null;
+    }
+
+    function getDayStatusInfo(isoDate) {
+      const customReason = getCustomClosureReason(isoDate);
+      if (customReason) {
+        return { isOpen: false, type: 'custom', label: customReason, hours: 'Negozio chiuso' };
+      }
+      const holiday = getItalianHolidayName(isoDate);
+      if (holiday) {
+        return { isOpen: false, type: 'holiday', label: holiday, hours: 'Festività nazionale' };
+      }
+      const d = new Date(isoDate + 'T00:00:00');
+      const dow = d.getDay();
+      const rule = shopSchedule.weeklyHours[dow];
+      if (!rule || !rule.open) {
+        return { isOpen: false, type: 'weekly_closed', label: 'Chiusura settimanale', hours: rule ? rule.slots : 'Chiuso' };
+      }
+      return { isOpen: true, type: 'open', label: 'Aperto', hours: rule.slots };
+    }
+
+    function getNextOpenBusinessDate(offsetOpenDays = 3) {
+      const cursor = new Date();
+      let counted = 0;
+      let guard = 0;
+      while (counted < offsetOpenDays && guard < 120) {
+        cursor.setDate(cursor.getDate() + 1);
+        const iso = toIsoDate(cursor);
+        if (getDayStatusInfo(iso).isOpen) {
+          counted++;
+        }
+        guard++;
+      }
+      return toIsoDate(cursor);
+    }
+
+    function toIsoDate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const day = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function getMondayOfWeek(baseDate) {
+      const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+      const day = d.getDay();
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return d;
+    }
+
+    function updateHeaderShopStatus() {
+      const el = document.getElementById('headerShopStatusLine');
+      if (!el) return;
+      const todayIso = toIsoDate(new Date());
+      const info = getDayStatusInfo(todayIso);
+      if (info.isOpen) {
+        el.textContent = `Oggi aperto: ${info.hours}`;
+      } else {
+        el.textContent = `Oggi chiuso (${info.label})`;
+      }
+    }
+
+    const DEMO_PRICELIST = [
+      { id: 'pr-1', category: 'Pantaloni & Gonne', service: 'Orlo pantalone semplice / a punto invisibile', price: 12.00, turnaround: '24-48 ore', notes: 'Include stiratura a vapore' },
+      { id: 'pr-2', category: 'Pantaloni & Gonne', service: 'Orlo pantalone con risvolto', price: 15.00, turnaround: '24-48 ore', notes: 'Risvolto standard 3,5 - 4,5 cm' },
+      { id: 'pr-3', category: 'Pantaloni & Gonne', service: 'Stringere o allargare vita pantaloni', price: 18.00, turnaround: '48 ore', notes: 'Dipende dal margine interno di cucitura' },
+      { id: 'pr-4', category: 'Pantaloni & Gonne', service: 'Orlo gonna liscia o foderata', price: 16.00, turnaround: '48 ore', notes: 'Maggiorazione per plissettature o balze' },
+      { id: 'pr-5', category: 'Giacche & Cappotti', service: 'Accorciare maniche giacca dal fondo', price: 24.00, turnaround: '3 giorni', notes: 'Con asole finte o bottoni apribili' },
+      { id: 'pr-6', category: 'Giacche & Cappotti', service: 'Accorciare maniche cappotto / piumino', price: 28.00, turnaround: '3-4 giorni', notes: 'Valutazione spessore imbottitura' },
+      { id: 'pr-7', category: 'Giacche & Cappotti', service: 'Sostituzione fodera completa giacca/cappotto', price: 75.00, turnaround: '5-7 giorni', notes: 'Tessuto fodera da concordare' },
+      { id: 'pr-8', category: 'Abiti & Cerimonia', service: 'Orlo abito lungo / cerimonia', price: 25.00, turnaround: '3-5 giorni', notes: 'A mano su tessuti delicati o chiffon' },
+      { id: 'pr-9', category: 'Abiti & Cerimonia', service: 'Ripresa corpetto / bretelle con prova', price: 32.00, turnaround: 'Su appuntamento', notes: 'Consigliata prova intermedia' },
+      { id: 'pr-10', category: 'Cerniere, Bottoni & Rammendi', service: 'Cambio cerniera pantalone / gonna', price: 14.00, turnaround: '24-48 ore', notes: 'Lampo inclusa in tinta unita' },
+      { id: 'pr-11', category: 'Cerniere, Bottoni & Rammendi', service: 'Cambio cerniera giacca / felpa / giubbotto', price: 22.00, turnaround: '48-72 ore', notes: 'Cursore standard o doppio cursore' },
+      { id: 'pr-12', category: 'Cerniere, Bottoni & Rammendi', service: 'Rammendo strappo / buco o riattacco bottoni', price: 10.00, turnaround: '24 ore', notes: 'Prezzo base per piccolo intervento' }
+    ];
+
+    let orders = [];
+    let priceList = [];
+    let activeSection = 'board';
+    let activeFilter = 'Tutti Attivi';
+    let activeDateFilter = '';
+    let activePriceCategory = 'Tutte';
+    let searchQuery = '';
+    let agendaWeekOffset = 0;
+    let pendingConfirmCallback = null;
+
+    function readList(key, fallback) {
+      let raw = null;
+      try {
+        raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      } catch (e) {}
+      // Dati illeggibili: se ne conserva una copia prima che vengano sovrascritti
+      try { if (raw) localStorage.setItem(key + '_corrotto', raw); } catch (e) {}
+      return fallback;
+    }
+
+    function writeData(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {
+        alert('ATTENZIONE: salvataggio non riuscito. Controlla lo spazio libero o la navigazione privata.');
+        throw e;
+      }
+    }
+
+    function loadOrders() {
+      orders = readList(STORAGE_KEY, []);
+    }
+
+    function saveOrdersToStorage() {
+      writeData(STORAGE_KEY, orders);
+    trackChangeForBackup();
+    scheduleCloudPush();
+  }
+
+    function loadPriceList() {
+      priceList = readList(PRICELIST_KEY, DEMO_PRICELIST.map(p => ({ ...p })));
+    }
+
+    function savePriceListToStorage() {
+      writeData(PRICELIST_KEY, priceList);
+    trackChangeForBackup();
+  }
+
+    // --- TENDINA LOGO & SEZIONI ---
+    function toggleBrandMenu(event) {
+      if (event) event.stopPropagation();
+      const menu = document.getElementById('brandDropdownMenu');
+      const btn = document.getElementById('brandMenuBtn');
+      const chevron = document.getElementById('brandChevron');
+      const isOpen = !menu.classList.contains('hidden');
+
+      if (isOpen) {
+        closeBrandMenu();
+      } else {
+        menu.classList.remove('hidden');
+        btn.setAttribute('aria-expanded', 'true');
+        chevron.classList.add('rotate-180');
+        updateMenuCounters();
+      }
+    }
+
+    function closeBrandMenu() {
+      const menu = document.getElementById('brandDropdownMenu');
+      const btn = document.getElementById('brandMenuBtn');
+      const chevron = document.getElementById('brandChevron');
+      if (menu) menu.classList.add('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+      if (chevron) chevron.classList.remove('rotate-180');
+    }
+
+    function updateMenuCounters() {
+      const archiveCount = orders.filter(o => o.status === 'Consegnato').length;
+      const archiveEl = document.getElementById('menuArchiveCount');
+      const inlineArchiveEl = document.getElementById('archiveInlineCount');
+      if (archiveEl) archiveEl.textContent = archiveCount;
+      if (inlineArchiveEl) inlineArchiveEl.textContent = archiveCount;
+
+      const weekDates = getWeekDates(agendaWeekOffset);
+      const weekSet = new Set(weekDates.map(d => toIsoDate(d)));
+      const weekEvents = orders.filter(o =>
+        (o.deliveryDate && weekSet.has(o.deliveryDate) && o.status !== 'Consegnato') ||
+        (o.fittingDate && weekSet.has(o.fittingDate) && o.status !== 'Consegnato')
+      );
+      const agendaCountEl = document.getElementById('menuAgendaCount');
+      if (agendaCountEl) agendaCountEl.textContent = weekEvents.length;
+    }
+
+    function selectMenuSection(section) {
+      activeSection = section;
+      closeBrandMenu();
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        const on = b.dataset.nav === section;
+        b.classList.toggle('text-gold-400', on);
+        b.classList.toggle('text-ivory-300', !on);
+        b.setAttribute('aria-current', on ? 'page' : 'false');
+      });
+
+      const ordersWorkspace = document.getElementById('ordersWorkspace');
+      const agendaWorkspace = document.getElementById('agendaWorkspace');
+      const pricelistWorkspace = document.getElementById('pricelistWorkspace');
+      const filterTabs = document.getElementById('filterTabs');
+      const viewSubtitle = document.getElementById('viewSubtitle');
+      const switchToArchiveLink = document.getElementById('switchToArchiveLink');
+      const switchToBoardLink = document.getElementById('switchToBoardLink');
+      const pill = document.getElementById('activeSectionPill');
+
+      ['board', 'agenda', 'pricelist', 'archive'].forEach(key => {
+        const el = document.getElementById(`menuItem-${key}`);
+        if (!el) return;
+        el.classList.remove('bg-ivory-200/80', 'border-ivory-300');
+        el.classList.add('border-transparent');
+      });
+      const activeMenuItem = document.getElementById(`menuItem-${section}`);
+      if (activeMenuItem) {
+        activeMenuItem.classList.remove('border-transparent');
+        activeMenuItem.classList.add('bg-ivory-200/80', 'border-ivory-300');
+      }
+
+      ordersWorkspace.classList.add('hidden');
+      agendaWorkspace.classList.add('hidden');
+      pricelistWorkspace.classList.add('hidden');
+
+      if (section === 'pricelist') {
+        pricelistWorkspace.classList.remove('hidden');
+        pill.textContent = 'Listino Prezzi';
+        renderPriceList();
+      } else if (section === 'agenda') {
+        agendaWorkspace.classList.remove('hidden');
+        pill.textContent = 'Agenda Settimanale';
+        renderWeeklyAgenda();
+        renderCustomClosuresChips();
+      } else {
+        ordersWorkspace.classList.remove('hidden');
+        if (section === 'archive') {
+          pill.textContent = 'Archivio Consegnati';
+          filterTabs.classList.add('hidden');
+          switchToArchiveLink.classList.add('hidden');
+          switchToBoardLink.classList.remove('hidden');
+          viewSubtitle.textContent = 'Archivio Consegnati — storico capi già ritirati e saldati';
+        } else {
+          pill.textContent = 'Bacheca Lavori';
+          filterTabs.classList.remove('hidden');
+          switchToArchiveLink.classList.remove('hidden');
+          switchToBoardLink.classList.add('hidden');
+          updateBoardSubtitle();
+        }
+        render();
+      }
+    }
+
+    function updateBoardSubtitle() {
+      const viewSubtitle = document.getElementById('viewSubtitle');
+      const clearDateBtn = document.getElementById('clearDateFilterBtn');
+      if (!viewSubtitle) return;
+
+      if (activeDateFilter) {
+        clearDateBtn.classList.remove('hidden');
+        viewSubtitle.textContent = `Bacheca Lavori — impegni del ${formatDate(activeDateFilter)}`;
+      } else {
+        clearDateBtn.classList.add('hidden');
+        viewSubtitle.textContent = 'Bacheca Lavori Attivi — ordini sul banco da gestire';
+      }
+    }
+
+    function filterBoardByDate(isoDate) {
+      activeDateFilter = isoDate;
+      setFilter('Tutti Attivi');
+      selectMenuSection('board');
+    }
+
+    function clearDateFilter() {
+      activeDateFilter = '';
+      updateBoardSubtitle();
+      render();
+    }
+
+    document.addEventListener('click', function (e) {
+      const wrapper = document.getElementById('brandDropdownWrapper');
+      if (wrapper && !wrapper.contains(e.target)) {
+        closeBrandMenu();
+      }
+    });
+
+    // --- FORMATTAZIONE ---
+    function formatEuro(amount) {
+      const num = Number(amount) || 0;
+      return '€ ' + num.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatDate(dateStr) {
+      if (!dateStr) return '—';
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return dateStr;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function getDeliveryBadge(order) {
+      if (order.status === 'Consegnato') {
+        return { text: `Consegnato il ${formatDate(order.deliveredAt || order.deliveryDate)}`, cls: 'bg-slate-200 text-slate-800' };
+      }
+      if (!order.deliveryDate) {
+        return { text: 'Scadenza da definire', cls: 'bg-ivory-200 text-slate-700' };
+      }
+      const todayStr = toIsoDate(new Date());
+      const today = new Date(todayStr + 'T00:00:00');
+      const target = new Date(order.deliveryDate + 'T00:00:00');
+      const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
+
+      if (diffDays < 0) {
+        return { text: `Scaduta da ${Math.abs(diffDays)}g (${formatDate(order.deliveryDate)})`, cls: 'bg-rose-100 text-bordeaux-600 font-extrabold' };
+      }
+      if (diffDays === 0) {
+        return { text: 'Consegna OGGI', cls: 'bg-amber-100 text-gold-600 font-extrabold' };
+      }
+      if (diffDays === 1) {
+        return { text: 'Consegna DOMANI', cls: 'bg-amber-50 text-gold-600 font-bold' };
+      }
+      return { text: `Consegna ${formatDate(order.deliveryDate)}`, cls: 'bg-ivory-200/80 text-slate-800 font-semibold' };
+    }
+
+    function getStatusStyle(status) {
+      switch (status) {
+        case 'In attesa':
+          return { badge: 'bg-slate-200 text-slate-900 border-slate-300', dot: 'bg-slate-600' };
+        case 'In lavorazione':
+          return { badge: 'bg-amber-100 text-amber-950 border-amber-300', dot: 'bg-gold-500' };
+        case 'Prova Intermedia':
+          return { badge: 'bg-plum-100 text-plum-900 border-plum-300', dot: 'bg-plum-700' };
+        case 'Pronto':
+          return { badge: 'bg-emerald-100 text-emerald-950 border-emerald-300', dot: 'bg-emerald-600' };
+        case 'Consegnato':
+          return { badge: 'bg-navy-900 text-ivory-100 border-navy-800', dot: 'bg-gold-400' };
+        default:
+          return { badge: 'bg-ivory-200 text-navy-900 border-ivory-300', dot: 'bg-navy-900' };
+      }
+    }
+
+    // --- AGENDA SETTIMANALE ---
+    function getWeekDates(offsetWeeks = 0) {
+      const now = new Date();
+      const monday = getMondayOfWeek(now);
+      monday.setDate(monday.getDate() + offsetWeeks * 7);
+      const days = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+        days.push(d);
+      }
+      return days;
+    }
+
+    function shiftAgendaWeek(delta) {
+      agendaWeekOffset += delta;
+      renderWeeklyAgenda();
+      updateMenuCounters();
+    }
+
+    function resetAgendaWeekToCurrent() {
+      agendaWeekOffset = 0;
+      renderWeeklyAgenda();
+      updateMenuCounters();
+    }
+
+    function renderWeeklyAgenda() {
+      const grid = document.getElementById('weeklyAgendaGrid');
+      const rangeLabel = document.getElementById('agendaWeekRangeLabel');
+      if (!grid || !rangeLabel) return;
+
+      const weekDates = getWeekDates(agendaWeekOffset);
+      const firstDay = weekDates[0];
+      const lastDay = weekDates[6];
+      const monthNames = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
+      const dayNames = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
+      const todayIso = toIsoDate(new Date());
+
+      rangeLabel.textContent = `${firstDay.getDate()} ${monthNames[firstDay.getMonth()]} – ${lastDay.getDate()} ${monthNames[lastDay.getMonth()]} ${lastDay.getFullYear()}`;
+
+      const q = searchQuery.trim().toLowerCase();
+
+      grid.innerHTML = weekDates.map((dateObj, idx) => {
+        const iso = toIsoDate(dateObj);
+        const isToday = iso === todayIso;
+        const dayInfo = getDayStatusInfo(iso);
+
+        const matchingOrders = orders.filter(o => {
+          if (!q) return true;
+          return (
+            (o.customerName || '').toLowerCase().includes(q) ||
+            (o.garmentType || '').toLowerCase().includes(q) ||
+            (o.repairDescription || '').toLowerCase().includes(q)
+          );
+        });
+
+        const deliveriesCount = matchingOrders.filter(o => o.deliveryDate === iso && o.status !== 'Consegnato').length;
+        const fittingsCount = matchingOrders.filter(o => o.fittingDate === iso && o.status !== 'Consegnato').length;
+        const totalLoad = deliveriesCount + fittingsCount;
+
+        let statusBadge = { text: 'Libero', cls: 'bg-emerald-50 text-emerald-900 border-emerald-200' };
+        if (!dayInfo.isOpen) {
+          statusBadge = { text: 'Chiuso', cls: 'bg-rose-100 text-bordeaux-600 border-rose-300' };
+        } else if (totalLoad >= 5) {
+          statusBadge = { text: 'Saturo', cls: 'bg-rose-100 text-bordeaux-600 border-rose-300' };
+        } else if (totalLoad >= 3) {
+          statusBadge = { text: 'Moderato', cls: 'bg-amber-100 text-gold-600 border-gold-500/30' };
+        }
+
+        const cardStyle = !dayInfo.isOpen
+          ? 'border border-rose-200 bg-rose-50/40'
+          : isToday
+            ? 'border-2 border-gold-500 ring-2 ring-gold-400/25 bg-ivory-50'
+            : 'border border-ivory-300 bg-ivory-50';
+
+        return `
+          <article class="rounded-2xl p-4 card-shadow flex flex-col justify-between gap-4 ${cardStyle}">
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-2 border-b border-ivory-200 pb-2.5">
+                <div>
+                  <p class="text-xs font-extrabold uppercase tracking-wider ${isToday ? 'text-gold-600' : !dayInfo.isOpen ? 'text-bordeaux-600' : 'text-slate-500'}">
+                    ${dayNames[idx]}
+                  </p>
+                  <div class="flex items-center gap-1.5 mt-0.5">
+                    <span class="text-xl font-extrabold text-navy-900">${dateObj.getDate()}</span>
+                    <span class="text-xs font-bold text-slate-600">${monthNames[dateObj.getMonth()]}</span>
+                    ${isToday ? '<span class="ml-1 text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-gold-500/20 text-gold-600">Oggi</span>' : ''}
+                  </div>
+                </div>
+                <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full border ${statusBadge.cls}">
+                  ${statusBadge.text}
+                </span>
+              </div>
+
+              <!-- Orario apertura o motivo chiusura/festività -->
+              <div class="px-2.5 py-2 rounded-xl text-[11px] font-bold leading-snug ${
+                dayInfo.isOpen
+                  ? 'bg-ivory-100 text-slate-700 border border-ivory-200'
+                  : 'bg-rose-100/80 text-bordeaux-600 border border-rose-200'
+              }">
+                ${dayInfo.isOpen ? escapeHtml(dayInfo.hours) : `${escapeHtml(dayInfo.label)}`}
+              </div>
+
+              <!-- Solo conteggio capi da consegnare e prove -->
+              <div class="space-y-2">
+                <div class="rounded-xl p-3 ${dayInfo.isOpen ? 'bg-emerald-50/90 border-emerald-200' : 'bg-white/70 border-ivory-200'} border flex items-center justify-between">
+                  <span class="text-xs font-extrabold ${dayInfo.isOpen ? 'text-emerald-950' : 'text-slate-500'}">Da consegnare</span>
+                  <span class="text-xl font-extrabold ${dayInfo.isOpen ? 'text-emerald-700' : 'text-slate-600'}">${deliveriesCount}</span>
+                </div>
+
+                <div class="rounded-xl p-3 ${dayInfo.isOpen ? 'bg-plum-50/90 border-plum-200' : 'bg-white/70 border-ivory-200'} border flex items-center justify-between">
+                  <span class="text-xs font-extrabold ${dayInfo.isOpen ? 'text-plum-900' : 'text-slate-500'}">Prove</span>
+                  <span class="text-xl font-extrabold ${dayInfo.isOpen ? 'text-plum-700' : 'text-slate-600'}">${fittingsCount}</span>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onclick="filterBoardByDate('${iso}')"
+              ${totalLoad === 0 ? 'disabled' : ''}
+              class="w-full py-2.5 px-3 rounded-xl text-xs font-extrabold transition ${
+                totalLoad > 0
+                  ? 'bg-navy-900 hover:bg-navy-800 text-ivory-50 cursor-pointer'
+                  : 'bg-ivory-200/70 text-slate-400 cursor-not-allowed'
+              }"
+            >
+              ${totalLoad > 0 ? 'Vedi in Bacheca' : (dayInfo.isOpen ? 'Nessun impegno' : 'Negozio chiuso')}
+            </button>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderCustomClosuresChips() {
+      const container = document.getElementById('customClosuresList');
+      if (!container) return;
+
+      if (shopSchedule.customClosures.length === 0) {
+        container.innerHTML = `<p class="text-xs sm:text-sm text-slate-500 italic">Nessuna giornata libera o periodo di ferie inserito al momento. Le festività nazionali italiane sono già escluse in automatico.</p>`;
+        return;
+      }
+
+      container.innerHTML = shopSchedule.customClosures.map(c => {
+        const rangeText = c.endDate && c.endDate !== c.startDate
+          ? `Dal ${formatDate(c.startDate)} al ${formatDate(c.endDate)}`
+          : formatDate(c.startDate);
+        return `
+          <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-rose-50 border border-rose-200 text-bordeaux-600 text-xs sm:text-sm font-bold">
+            <span>${rangeText} — ${escapeHtml(c.reason || 'Chiusura')}</span>
+            <button type="button" onclick="removeCustomClosure('${c.id}')" title="Rimuovi chiusura" class="hover:text-navy-950 font-extrabold">✕</button>
+          </span>
+        `;
+      }).join('');
+    }
+
+    // --- MODALE ORARI NEGOZIO & FERIE ---
+    function openShopScheduleModal() {
+      const modal = document.getElementById('shopScheduleModal');
+      const editor = document.getElementById('weeklyHoursEditor');
+      const orderDays = [1, 2, 3, 4, 5, 6, 0];
+
+      editor.innerHTML = orderDays.map(dow => {
+        const item = shopSchedule.weeklyHours[dow];
+        return `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-white border border-ivory-300">
+            <label class="inline-flex items-center gap-2.5 font-extrabold text-sm text-navy-900 cursor-pointer min-w-[130px]">
+              <input type="checkbox" id="dayOpen-${dow}" ${item.open ? 'checked' : ''} class="w-4 h-4 accent-amber-600 rounded" />
+              <span>${item.label}</span>
+            </label>
+            <input
+              type="text"
+              id="daySlots-${dow}"
+              value="${escapeAttr(item.open ? item.slots : '08:30–13:00 / 15:30–18:00')}"
+              placeholder="Es. 08:30–13:00 / 15:30–18:00"
+              class="flex-1 px-3 py-2 rounded-lg bg-ivory-50 border border-ivory-300 text-xs sm:text-sm font-semibold text-navy-900 focus:outline-none focus:ring-2 focus:ring-gold-500"
+            />
+          </div>
+        `;
+      }).join('');
+
+      renderModalClosuresList();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeShopScheduleModal() {
+      const modal = document.getElementById('shopScheduleModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveShopHours(event) {
+      event.preventDefault();
+      [0, 1, 2, 3, 4, 5, 6].forEach(dow => {
+        const isOpen = document.getElementById(`dayOpen-${dow}`).checked;
+        const slotsVal = document.getElementById(`daySlots-${dow}`).value.trim() || '08:30–13:00 / 15:30–18:00';
+        shopSchedule.weeklyHours[dow].open = isOpen;
+        shopSchedule.weeklyHours[dow].slots = isOpen ? slotsVal : 'Chiuso';
+      });
+      saveShopScheduleToStorage();
+      updateHeaderShopStatus();
+      renderWeeklyAgenda();
+      showToast('Orari settimanali salvati');
+    }
+
+    function addCustomClosure(event) {
+      event.preventDefault();
+      const start = document.getElementById('closureStartDate').value;
+      const end = document.getElementById('closureEndDate').value || start;
+      const reason = document.getElementById('closureReason').value.trim() || 'Giornata libera / Ferie';
+      if (!start) return;
+
+      const finalStart = start <= end ? start : end;
+      const finalEnd = start <= end ? end : start;
+
+      shopSchedule.customClosures.push({
+        id: 'cl-' + Date.now(),
+        startDate: finalStart,
+        endDate: finalEnd,
+        reason
+      });
+      shopSchedule.customClosures.sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+      saveShopScheduleToStorage();
+      document.getElementById('closureStartDate').value = '';
+      document.getElementById('closureEndDate').value = '';
+      document.getElementById('closureReason').value = '';
+
+      renderModalClosuresList();
+      renderCustomClosuresChips();
+      updateHeaderShopStatus();
+      renderWeeklyAgenda();
+      showToast('Chiusura / ferie aggiunta al calendario');
+    }
+
+    function removeCustomClosure(id) {
+      shopSchedule.customClosures = shopSchedule.customClosures.filter(c => c.id !== id);
+      saveShopScheduleToStorage();
+      renderModalClosuresList();
+      renderCustomClosuresChips();
+      updateHeaderShopStatus();
+      renderWeeklyAgenda();
+      showToast('Chiusura rimossa');
+    }
+
+    function renderModalClosuresList() {
+      const list = document.getElementById('modalClosuresList');
+      if (!list) return;
+      if (shopSchedule.customClosures.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-500 italic">Nessuna chiusura straordinaria salvata.</p>`;
+        return;
+      }
+      list.innerHTML = shopSchedule.customClosures.map(c => {
+        const rangeText = c.endDate && c.endDate !== c.startDate
+          ? `${formatDate(c.startDate)} → ${formatDate(c.endDate)}`
+          : formatDate(c.startDate);
+        return `
+          <div class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-white border border-ivory-300 text-xs sm:text-sm">
+            <div>
+              <span class="font-extrabold text-bordeaux-600">${rangeText}</span>
+              <span class="text-slate-700 font-semibold ml-2">${escapeHtml(c.reason)}</span>
+            </div>
+            <button type="button" onclick="removeCustomClosure('${c.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-bordeaux-600 font-bold text-xs">
+              Elimina
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // --- STATISTICHE E FILTRI BACHECA ---
+    function updateStatsAndCounts() {
+      const activeOrders = orders.filter(o => o.status !== 'Consegnato');
+      const waitingCount = activeOrders.filter(o => o.status === 'In attesa').length;
+      const inProgressCount = activeOrders.filter(o => o.status === 'In lavorazione').length;
+      const fittingCount = activeOrders.filter(o => o.status === 'Prova Intermedia').length;
+      const readyOrders = activeOrders.filter(o => o.status === 'Pronto');
+      const readyCount = readyOrders.length;
+
+      const todayStr = toIsoDate(new Date());
+      const ritiriOggiCount = readyOrders.filter(o => o.deliveryDate === todayStr).length;
+
+      const totalBalanceDue = activeOrders.reduce((sum, o) => {
+        const balance = Math.max(0, (Number(o.totalPrice) || 0) - (Number(o.depositPaid) || 0));
+        return sum + balance;
+      }, 0);
+
+      document.getElementById('statAttivi').textContent = activeOrders.length;
+      document.getElementById('statProve').textContent = fittingCount;
+      document.getElementById('statPronti').textContent = readyCount;
+      document.getElementById('statRitiriOggiBadge').textContent = `${ritiriOggiCount} oggi`;
+      document.getElementById('statResiduo').textContent = formatEuro(totalBalanceDue);
+
+      document.getElementById('count-Tutti Attivi').textContent = `(${activeOrders.length})`;
+      document.getElementById('count-In attesa').textContent = `(${waitingCount})`;
+      document.getElementById('count-In lavorazione').textContent = `(${inProgressCount})`;
+      document.getElementById('count-Prova Intermedia').textContent = `(${fittingCount})`;
+      document.getElementById('count-Pronto').textContent = `(${readyCount})`;
+
+      updateMenuCounters();
+    }
+
+    function setFilter(status) {
+      activeFilter = status;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        const s = btn.getAttribute('data-status');
+        const isSelected = s === status;
+
+        btn.classList.remove(
+          'bg-navy-900', 'text-ivory-50', 'shadow-sm',
+          'bg-ivory-100', 'text-slate-800', 'hover:bg-ivory-200',
+          'bg-plum-50', 'text-plum-900', 'border', 'border-plum-200', 'hover:bg-plum-100',
+          'bg-emerald-50', 'text-emerald-900', 'border-emerald-200', 'hover:bg-emerald-100'
+        );
+
+        if (isSelected) {
+          btn.classList.add('bg-navy-900', 'text-ivory-50', 'shadow-sm');
+        } else if (s === 'Prova Intermedia') {
+          btn.classList.add('bg-plum-50', 'text-plum-900', 'border', 'border-plum-200', 'hover:bg-plum-100');
+        } else if (s === 'Pronto') {
+          btn.classList.add('bg-emerald-50', 'text-emerald-900', 'border', 'border-emerald-200', 'hover:bg-emerald-100');
+        } else {
+          btn.classList.add('bg-ivory-100', 'text-slate-800', 'hover:bg-ivory-200');
+        }
+      });
+      render();
+    }
+
+    function handleSearch() {
+      const input = document.getElementById('searchInput');
+      const clearBtn = document.getElementById('clearSearchBtn');
+      searchQuery = input.value.trim().toLowerCase();
+      clearBtn.classList.toggle('hidden', searchQuery.length === 0);
+
+      if (activeSection === 'pricelist') {
+        renderPriceList();
+      } else if (activeSection === 'agenda') {
+        renderWeeklyAgenda();
+      } else {
+        render();
+      }
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('searchInput');
+      input.value = '';
+      searchQuery = '';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+      if (activeSection === 'pricelist') {
+        renderPriceList();
+      } else if (activeSection === 'agenda') {
+        renderWeeklyAgenda();
+      } else {
+        render();
+      }
+      input.focus();
+    }
+
+    function resetFiltersAndSearch() {
+      searchQuery = '';
+      activeDateFilter = '';
+      document.getElementById('searchInput').value = '';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+      updateBoardSubtitle();
+      setFilter('Tutti Attivi');
+    }
+
+    function getFilteredOrders() {
+      return orders.filter(order => {
+        if (activeSection === 'archive') {
+          if (order.status !== 'Consegnato') return false;
+        } else {
+          if (order.status === 'Consegnato') return false;
+          if (activeFilter !== 'Tutti Attivi' && order.status !== activeFilter) return false;
+          if (activeDateFilter) {
+            const matchesDate = order.deliveryDate === activeDateFilter || order.fittingDate === activeDateFilter;
+            if (!matchesDate) return false;
+          }
+        }
+
+        if (!searchQuery) return true;
+        const haystack = [
+          order.customerName,
+          order.customerPhone,
+          order.garmentType,
+          order.repairDescription,
+          order.measurements,
+          order.status
+        ].join(' ').toLowerCase();
+
+        return haystack.includes(searchQuery);
+      }).sort((a, b) => activeSection === 'archive'
+        ? (b.deliveredAt || b.deliveryDate || '').localeCompare(a.deliveredAt || a.deliveryDate || '')
+        : (a.deliveryDate || '9999').localeCompare(b.deliveryDate || '9999'));
+    }
+
+    function render() {
+      updateStatsAndCounts();
+      const grid = document.getElementById('ordersGrid');
+      const emptyState = document.getElementById('emptyState');
+      const emptyTitle = document.getElementById('emptyStateTitle');
+      const emptyDesc = document.getElementById('emptyStateDesc');
+      const filtered = getFilteredOrders();
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        if (activeSection === 'archive') {
+          emptyTitle.textContent = searchQuery ? 'Nessun capo consegnato corrisponde alla ricerca' : 'Archivio consegnati vuoto';
+          emptyDesc.textContent = searchQuery
+            ? 'Prova a cercare un altro nome cliente o tipo di capo.'
+            : 'Quando contrassegnerai un lavoro come "Consegnato", apparirà qui nello storico.';
+        } else {
+          emptyTitle.textContent = 'Nessuna scheda trovata';
+          emptyDesc.textContent = 'Non ci sono riparazioni corrispondenti al filtro o alla ricerca attuale.';
+        }
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      grid.innerHTML = filtered.map(order => {
+        const total = Number(order.totalPrice) || 0;
+        const paid = Number(order.depositPaid) || 0;
+        const balance = Math.max(0, total - paid);
+        const st = getStatusStyle(order.status);
+        const delivery = getDeliveryBadge(order);
+
+        const isSettled = balance <= 0.001 && total > 0;
+        const balanceBoxClass = isSettled
+          ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+          : 'bg-amber-50/90 border-gold-500/35 text-navy-900';
+
+        const isFitting = order.status === 'Prova Intermedia';
+        const isReady = order.status === 'Pronto';
+        const isArchived = order.status === 'Consegnato';
+
+        return `
+          <article class="bg-ivory-50 rounded-3xl border border-ivory-300 card-shadow flex flex-col justify-between overflow-hidden transition hover:border-gold-500/60">
+            <div class="p-5 sm:p-6 space-y-4">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <h2 class="font-serif text-xl sm:text-2xl font-bold text-navy-900 truncate" title="${escapeHtml(order.customerName)}">
+                    ${escapeHtml(order.customerName)}
+                  </h2>
+                  ${order.customerPhone
+                    ? `<a href="tel:${escapeAttr(order.customerPhone.replace(/\s+/g, ''))}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-navy-900 mt-0.5">
+                        <svg class="w-4 h-4 text-gold-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
+                        </svg>
+                        <span>${escapeHtml(order.customerPhone)}</span>
+                      </a>`
+                    : `<span class="text-xs text-slate-400 italic">Nessun telefono</span>`
+                  }
+                </div>
+
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold border shrink-0 ${st.badge}">
+                  <span class="w-2 h-2 rounded-full ${st.dot}"></span>
+                  ${escapeHtml(order.status)}
+                </span>
+              </div>
+
+              <div class="bg-ivory-100/90 rounded-2xl p-3.5 border border-ivory-200 space-y-1">
+                <p class="text-base sm:text-lg font-extrabold text-navy-900 leading-snug">
+                  ${escapeHtml(order.garmentType)}
+                </p>
+                <p class="text-sm sm:text-base font-medium text-slate-700 leading-snug">
+                  ${escapeHtml(order.repairDescription)}
+                </p>
+              </div>
+
+              ${order.measurements
+                ? `<div class="px-3.5 py-2.5 rounded-xl bg-white border border-ivory-200">
+                    <span class="block text-[11px] font-extrabold uppercase tracking-wider text-gold-600 mb-0.5">Misure &amp; Note</span>
+                    <p class="text-sm text-slate-800 leading-relaxed whitespace-pre-line">${escapeHtml(order.measurements)}</p>
+                  </div>`
+                : ''
+              }
+
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm ${delivery.cls}">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                  </svg>
+                  <span>${delivery.text}</span>
+                </span>
+
+                ${order.fittingDate
+                  ? `<span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-plum-50 text-plum-900 border border-plum-200">
+                      Prova: ${formatDate(order.fittingDate)}
+                    </span>`
+                  : ''
+                }
+              </div>
+
+              <div class="rounded-2xl p-3.5 border ${balanceBoxClass} flex items-center justify-between gap-2">
+                <div class="text-xs sm:text-sm space-y-0.5">
+                  <p class="font-semibold text-slate-600">Totale: <strong class="text-navy-900">${formatEuro(total)}</strong></p>
+                  <p class="font-semibold text-slate-600">Acconto: <strong class="text-navy-900">${formatEuro(paid)}</strong></p>
+                </div>
+                <div class="text-right">
+                  <span class="block text-[11px] font-extrabold uppercase tracking-wider opacity-80">
+                    ${isSettled ? 'Saldato' : 'Residuo'}
+                  </span>
+                  <span class="text-lg sm:text-xl font-extrabold ${isSettled ? 'text-emerald-700' : 'text-bordeaux-600'}">
+                    ${formatEuro(balance)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="px-5 sm:px-6 py-4 bg-ivory-100 border-t border-ivory-200 space-y-2.5">
+              ${!isArchived ? `
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    onclick="toggleFittingStatus('${order.id}')"
+                    class="py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 border ${
+                      isFitting
+                        ? 'bg-plum-700 text-white border-plum-800 hover:bg-plum-800'
+                        : 'bg-plum-50 text-plum-900 border-plum-200 hover:bg-plum-100'
+                    }"
+                  >
+                    <span>${isFitting ? 'In Lavorazione' : 'Prova Intermedia'}</span>
+                  </button>
+
+                  ${!isReady
+                    ? `<button
+                        onclick="markAsReady('${order.id}')"
+                        class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm shadow-xs transition flex items-center justify-center gap-1.5"
+                      >
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
+                        <span>Segna Pronto</span>
+                      </button>`
+                    : `<button
+                        onclick="markAsDelivered('${order.id}')"
+                        class="py-2.5 px-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-gold-400 font-extrabold text-xs sm:text-sm shadow-xs transition flex items-center justify-center gap-1.5"
+                      >
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span>Consegna Capo</span>
+                      </button>`
+                  }
+                </div>
+              ` : `
+                <button
+                  onclick="restoreToBoard('${order.id}')"
+                  class="w-full py-2.5 px-3 rounded-xl bg-ivory-200 hover:bg-ivory-300 text-navy-900 font-extrabold text-xs sm:text-sm transition"
+                >
+                  Riporta in Bacheca Lavori
+                </button>
+              `}
+
+              ${!isArchived && order.customerPhone ? `
+                <button type="button" onclick="openWhatsApp('${order.id}')" class="w-full py-2.5 px-3 rounded-xl bg-[#25D366] text-navy-950 font-extrabold text-sm">
+                  Avvisa su WhatsApp
+                </button>` : ''}
+
+              <div class="flex items-center justify-between pt-1">
+                <button
+                  onclick="openModal('${order.id}')"
+                  class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-navy-900 hover:bg-ivory-200 transition"
+                >
+                  <svg class="w-4 h-4 text-gold-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" />
+                  </svg>
+                  <span>Modifica</span>
+                </button>
+
+                <button
+                  onclick="askDeleteOrder('${order.id}')"
+                  class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-bordeaux-600 hover:bg-rose-50 transition"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                  </svg>
+                  <span>Elimina</span>
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // --- AZIONI RAPIDE SCHEDE ---
+    function toggleFittingStatus(id) {
+      const idx = orders.findIndex(o => o.id === id);
+      if (idx === -1) return;
+      if (orders[idx].status === 'Prova Intermedia') {
+        orders[idx].status = 'In lavorazione';
+        showToast('Scheda riportata in lavorazione');
+      } else {
+        orders[idx].status = 'Prova Intermedia';
+        if (!orders[idx].fittingDate) {
+          orders[idx].fittingDate = getNextOpenBusinessDate(1);
+        }
+        showToast('Scheda impostata su Prova Intermedia');
+      }
+      saveOrdersToStorage();
+      render();
+    }
+
+    function markAsReady(id) {
+      const idx = orders.findIndex(o => o.id === id);
+      if (idx === -1) return;
+      orders[idx].status = 'Pronto';
+      saveOrdersToStorage();
+      showToast('Capo segnato come Pronto al ritiro');
+      render();
+    }
+
+    function markAsDelivered(id) {
+      const order = orders.find(o => o.id === id);
+      if (!order) return;
+      const total = Number(order.totalPrice) || 0;
+      const balance = Math.max(0, total - (Number(order.depositPaid) || 0));
+      const deliver = () => {
+        if (balance > 0) order.depositPaid = total;
+        order.status = 'Consegnato';
+        order.deliveredAt = toIsoDate(new Date());
+        saveOrdersToStorage();
+        showToast('Capo consegnato e spostato in Archivio');
+        render();
+      };
+      if (balance > 0) {
+        openConfirmModal('Saldo incassato?',
+          `Confermando registri l'incasso di ${formatEuro(balance)} e consegni il capo a ${order.customerName}. Se non ha pagato, annulla e usa "Modifica" per impostare lo stato Consegnato.`,
+          deliver);
+      } else {
+        deliver();
+      }
+    }
+
+    function restoreToBoard(id) {
+      const idx = orders.findIndex(o => o.id === id);
+      if (idx === -1) return;
+      orders[idx].status = 'Pronto';
+      saveOrdersToStorage();
+      showToast('Capo riportato in Bacheca Lavori');
+      render();
+    }
+
+    // --- WHATSAPP ---
+    let waOrderId = null;
+    let waType = 'pronto';
+
+    function toWaNumber(phone) {
+      const raw = String(phone || '').trim();
+      let n = raw.replace(/\D/g, '');
+      if (raw.startsWith('+')) {}
+      else if (n.startsWith('00')) n = n.slice(2);
+      else if (/^3\d{8,9}$/.test(n)) n = '39' + n; // cellulare italiano senza prefisso
+      else if (!/^393\d{8,9}$/.test(n)) return null;
+      return n.length >= 8 && n.length <= 15 ? n : null;
+    }
+
+    function openWhatsApp(id) {
+      const order = orders.find(o => o.id === id);
+      if (!order) return;
+      if (!toWaNumber(order.customerPhone)) {
+        showToast('Numero non valido per WhatsApp: controllalo nella scheda');
+        return;
+      }
+      waOrderId = id;
+      document.getElementById('waDate').value = '';
+      document.getElementById('waDate').min = toIsoDate(new Date());
+      document.getElementById('waUpdateDate').checked = true;
+      setWaType(order.status === 'Pronto' ? 'pronto' : 'info');
+      const modal = document.getElementById('waModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeWaModal() {
+      const modal = document.getElementById('waModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function setWaType(type) {
+      waType = type;
+      document.querySelectorAll('.wa-type').forEach(b => {
+        const on = b.dataset.wa === type;
+        b.classList.toggle('bg-navy-900', on);
+        b.classList.toggle('text-ivory-50', on);
+        b.classList.toggle('bg-ivory-200', !on);
+        b.setAttribute('aria-pressed', on);
+      });
+      document.getElementById('waDateBox').classList.toggle('hidden', type !== 'rinvio');
+      updateWaText();
+    }
+
+    function updateWaText() {
+      const o = orders.find(x => x.id === waOrderId);
+      if (!o) return;
+      const date = document.getElementById('waDate').value;
+      const due = Math.max(0, (Number(o.totalPrice) || 0) - (Number(o.depositPaid) || 0));
+      const hello = `Gentile ${o.customerName},\n`;
+      const sign = `\n\nLa Cruna d'Oro - artigianato sartoriale`;
+      const texts = {
+        pronto: `il suo capo (${o.garmentType}) è pronto per il ritiro.` + (due > 0 ? ` Saldo da versare: ${formatEuro(due)}.` : '') + ' La aspettiamo negli orari di apertura.',
+        rinvio: `ci scusiamo, dobbiamo rimandare la consegna del suo capo (${o.garmentType}). La nuova data prevista è ${date ? formatDate(date) : '[scegli la data]'}. Ci faccia sapere se per lei va bene.`,
+        info: `avremmo bisogno di qualche informazione in più sul suo capo (${o.garmentType}). Può risponderci o passare in negozio quando le è comodo?`
+      };
+      document.getElementById('waText').value = hello + texts[waType] + sign;
+      const day = waType === 'rinvio' && date ? getDayStatusInfo(date) : null;
+      document.getElementById('waDateWarning').textContent = day && !day.isOpen ? `Attenzione: quel giorno il negozio è chiuso (${day.label}).` : '';
+    }
+
+    function sendWhatsApp() {
+      const order = orders.find(o => o.id === waOrderId);
+      if (!order) return;
+      const date = document.getElementById('waDate').value;
+      if (waType === 'rinvio' && !date) {
+        showToast('Scegli la nuova data di consegna');
+        return;
+      }
+      const text = document.getElementById('waText').value;
+      window.open(`https://wa.me/${toWaNumber(order.customerPhone)}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+      if (waType === 'rinvio' && document.getElementById('waUpdateDate').checked) {
+        order.deliveryDate = date;
+        saveOrdersToStorage();
+        render();
+      }
+      closeWaModal();
+    }
+
+    // --- MODALE CREA / MODIFICA SCHEDA ---
+    function validateModalDatesWarning() {
+      const warnEl = document.getElementById('modalClosedDayWarning');
+      if (!warnEl) return;
+      const fitVal = document.getElementById('fittingDate').value;
+      const delVal = document.getElementById('deliveryDate').value;
+      const messages = [];
+
+      if (fitVal) {
+        const fitInfo = getDayStatusInfo(fitVal);
+        if (!fitInfo.isOpen) {
+          messages.push(`La data prova (${formatDate(fitVal)}) cade in un giorno di chiusura: ${fitInfo.label}.`);
+        }
+      }
+      if (delVal) {
+        const delInfo = getDayStatusInfo(delVal);
+        if (!delInfo.isOpen) {
+          messages.push(`La data consegna (${formatDate(delVal)}) cade in un giorno di chiusura: ${delInfo.label}.`);
+        }
+      }
+
+      if (fitVal && delVal && fitVal > delVal) {
+        messages.push('La prova è successiva alla consegna.');
+      }
+
+      if (messages.length > 0) {
+        warnEl.textContent = 'Attenzione: ' + messages.join(' ');
+        warnEl.classList.remove('hidden');
+      } else {
+        warnEl.classList.add('hidden');
+      }
+    }
+
+    function openModal(orderId = null, prefillPriceItem = null) {
+      const modal = document.getElementById('orderModal');
+      const title = document.getElementById('modalTitle');
+      const form = document.getElementById('orderForm');
+      form.reset();
+
+      if (orderId) {
+        const order = orders.find(o => o.id === orderId);
+        if (!order) return;
+        title.textContent = 'Modifica Scheda Lavoro';
+        document.getElementById('orderId').value = order.id;
+        document.getElementById('customerName').value = order.customerName || '';
+        document.getElementById('customerPhone').value = order.customerPhone || '';
+        document.getElementById('garmentType').value = order.garmentType || '';
+        document.getElementById('repairDescription').value = order.repairDescription || '';
+        document.getElementById('measurements').value = order.measurements || '';
+        document.getElementById('status').value = order.status || 'In attesa';
+        document.getElementById('fittingDate').value = order.fittingDate || '';
+        document.getElementById('deliveryDate').value = order.deliveryDate || '';
+        document.getElementById('totalPrice').value = order.totalPrice ?? 0;
+        document.getElementById('depositPaid').value = order.depositPaid ?? 0;
+      } else {
+        title.textContent = 'Nuova Scheda Lavoro';
+        document.getElementById('orderId').value = '';
+        document.getElementById('status').value = 'In attesa';
+        document.getElementById('fittingDate').value = '';
+        document.getElementById('deliveryDate').value = getNextOpenBusinessDate(3);
+
+        if (prefillPriceItem) {
+          document.getElementById('repairDescription').value = prefillPriceItem.service || '';
+          document.getElementById('totalPrice').value = Number(prefillPriceItem.price || 0).toFixed(2);
+          if (prefillPriceItem.category === 'Pantaloni & Gonne') {
+            document.getElementById('garmentType').value = 'Pantalone / Gonna';
+          } else if (prefillPriceItem.category === 'Giacche & Cappotti') {
+            document.getElementById('garmentType').value = 'Giacca / Cappotto';
+          } else if (prefillPriceItem.category === 'Abiti & Cerimonia') {
+            document.getElementById('garmentType').value = 'Abito da cerimonia';
+          }
+        } else {
+          document.getElementById('totalPrice').value = '0';
+        }
+        document.getElementById('depositPaid').value = '0';
+      }
+
+      updateModalBalancePreview();
+      validateModalDatesWarning();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('customerName').focus(), 50);
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('orderModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateModalBalancePreview() {
+      const total = parseFloat(document.getElementById('totalPrice').value) || 0;
+      const paid = parseFloat(document.getElementById('depositPaid').value) || 0;
+      const balance = Math.max(0, total - paid);
+      const el = document.getElementById('modalBalancePreview');
+      el.textContent = formatEuro(balance);
+      el.className = balance > 0 ? 'text-lg font-extrabold text-bordeaux-600' : 'text-lg font-extrabold text-emerald-700';
+    }
+
+    function saveOrder(event) {
+      event.preventDefault();
+      const id = document.getElementById('orderId').value;
+      const payload = {
+        customerName: document.getElementById('customerName').value.trim(),
+        customerPhone: document.getElementById('customerPhone').value.trim(),
+        garmentType: document.getElementById('garmentType').value.trim(),
+        repairDescription: document.getElementById('repairDescription').value.trim(),
+        measurements: document.getElementById('measurements').value.trim(),
+        status: document.getElementById('status').value,
+        fittingDate: document.getElementById('fittingDate').value,
+        deliveryDate: document.getElementById('deliveryDate').value,
+        totalPrice: Math.max(0, parseFloat(document.getElementById('totalPrice').value) || 0),
+        depositPaid: Math.max(0, parseFloat(document.getElementById('depositPaid').value) || 0)
+      };
+
+      if (!payload.customerName || !payload.garmentType || !payload.repairDescription) return;
+      if (payload.depositPaid > payload.totalPrice) {
+        showToast("L'acconto supera il totale: controlla gli importi");
+        return;
+      }
+      if (payload.status === 'Consegnato') {
+        const previous = orders.find(o => o.id === id);
+        payload.deliveredAt = previous?.deliveredAt || toIsoDate(new Date());
+      } else {
+        payload.deliveredAt = '';
+      }
+
+      if (id) {
+        const idx = orders.findIndex(o => o.id === id);
+        if (idx !== -1) {
+          orders[idx] = { ...orders[idx], ...payload };
+          showToast('Scheda aggiornata');
+        }
+      } else {
+        orders.unshift({
+          id: 'ord-' + Date.now(),
+          ...payload,
+          createdAt: Date.now()
+        });
+        showToast('Nuova scheda salvata sul banco');
+      }
+
+      saveOrdersToStorage();
+      closeModal();
+
+      if (activeSection === 'agenda') {
+        renderWeeklyAgenda();
+      } else if (activeSection !== 'pricelist') {
+        if (payload.status === 'Consegnato' && activeSection !== 'archive') {
+          selectMenuSection('archive');
+        } else if (payload.status !== 'Consegnato' && activeSection === 'archive') {
+          selectMenuSection('board');
+        } else {
+          render();
+        }
+      }
+      updateMenuCounters();
+    }
+
+    // --- LISTINO PREZZI ---
+    function setPriceCategory(cat) {
+      activePriceCategory = cat;
+      document.querySelectorAll('.pcat-btn').forEach(btn => {
+        const isSelected = btn.getAttribute('data-pcat') === cat;
+        btn.className = isSelected
+          ? 'pcat-btn px-4 py-2.5 rounded-xl text-sm font-extrabold whitespace-nowrap transition bg-navy-900 text-ivory-50'
+          : 'pcat-btn px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition bg-ivory-100 text-slate-800 hover:bg-ivory-200';
+      });
+      renderPriceList();
+    }
+
+    function resetPriceFilters() {
+      searchQuery = '';
+      document.getElementById('searchInput').value = '';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+      setPriceCategory('Tutte');
+    }
+
+    function renderPriceList() {
+      const container = document.getElementById('priceListContainer');
+      const emptyEl = document.getElementById('priceEmptyState');
+      const countEl = document.getElementById('priceListTotalCount');
+      if (!container) return;
+
+      const filtered = priceList.filter(item => {
+        if (activePriceCategory !== 'Tutte' && item.category !== activePriceCategory) return false;
+        if (!searchQuery) return true;
+        const hay = [item.category, item.service, item.turnaround, item.notes, String(item.price)].join(' ').toLowerCase();
+        return hay.includes(searchQuery);
+      });
+
+      countEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'voce' : 'voci'} in vista`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+
+      const categoriesOrder = [
+        'Pantaloni & Gonne',
+        'Giacche & Cappotti',
+        'Abiti & Cerimonia',
+        'Cerniere, Bottoni & Rammendi'
+      ];
+
+      const grouped = {};
+      filtered.forEach(item => {
+        if (!grouped[item.category]) grouped[item.category] = [];
+        grouped[item.category].push(item);
+      });
+
+      const allCats = [...new Set([...categoriesOrder, ...Object.keys(grouped)])].filter(c => grouped[c] && grouped[c].length > 0);
+
+      container.innerHTML = allCats.map(cat => `
+        <section class="bg-ivory-50 rounded-3xl border border-ivory-300 card-shadow overflow-hidden">
+          <div class="bg-navy-900 text-ivory-50 px-5 sm:px-6 py-3.5 flex items-center justify-between">
+            <h3 class="font-serif text-lg sm:text-xl font-bold text-gold-400">${escapeHtml(cat)}</h3>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-navy-800 text-ivory-200 border border-ivory-100/15">
+              ${grouped[cat].length} ${grouped[cat].length === 1 ? 'voce' : 'voci'}
+            </span>
+          </div>
+
+          <div class="divide-y divide-ivory-200">
+            ${grouped[cat].map(item => `
+              <div class="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-ivory-100/70 transition">
+                <div class="space-y-1 min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <p class="text-base sm:text-lg font-extrabold text-navy-900">${escapeHtml(item.service)}</p>
+                    ${item.turnaround
+                      ? `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-ivory-200 text-slate-700">${escapeHtml(item.turnaround)}</span>`
+                      : ''
+                    }
+                  </div>
+                  ${item.notes
+                    ? `<p class="text-xs sm:text-sm text-slate-600">${escapeHtml(item.notes)}</p>`
+                    : ''
+                  }
+                </div>
+
+                <div class="flex items-center justify-between md:justify-end gap-3 shrink-0">
+                  <span class="text-xl font-extrabold text-navy-900 bg-amber-50 border border-gold-500/35 px-3.5 py-1.5 rounded-xl">
+                    ${formatEuro(item.price)}
+                  </span>
+
+                  <button
+                    type="button"
+                    onclick="usePriceInNewOrder('${item.id}')"
+                    class="px-3.5 py-2.5 rounded-xl gold-gradient text-navy-950 font-extrabold text-xs sm:text-sm shadow-xs hover:brightness-105 transition"
+                  >
+                    Usa in Scheda
+                  </button>
+
+                  <button
+                    type="button"
+                    onclick="openPriceModal('${item.id}')"
+                    title="Modifica voce"
+                    class="p-2.5 rounded-xl bg-ivory-200 hover:bg-ivory-300 text-navy-900 transition"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" />
+                    </svg>
+                  </button>
+
+                  <button
+                    type="button"
+                    onclick="askDeletePriceItem('${item.id}')"
+                    title="Elimina voce"
+                    class="p-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-bordeaux-600 transition"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      `).join('');
+    }
+
+    function openPriceModal(priceId = null) {
+      const modal = document.getElementById('priceModal');
+      const title = document.getElementById('priceModalTitle');
+      const form = document.getElementById('priceForm');
+      form.reset();
+
+      if (priceId) {
+        const item = priceList.find(p => p.id === priceId);
+        if (!item) return;
+        title.textContent = 'Modifica Voce Listino';
+        document.getElementById('priceItemId').value = item.id;
+        document.getElementById('priceCategory').value = item.category;
+        document.getElementById('priceServiceName').value = item.service;
+        document.getElementById('priceAmount').value = Number(item.price).toFixed(2);
+        document.getElementById('priceTurnaround').value = item.turnaround || '';
+        document.getElementById('priceNotes').value = item.notes || '';
+      } else {
+        title.textContent = 'Nuova Voce Listino';
+        document.getElementById('priceItemId').value = '';
+        document.getElementById('priceCategory').value = activePriceCategory !== 'Tutte' ? activePriceCategory : 'Pantaloni & Gonne';
+        document.getElementById('priceAmount').value = '15.00';
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('priceServiceName').focus(), 50);
+    }
+
+    function closePriceModal() {
+      const modal = document.getElementById('priceModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function savePriceItem(event) {
+      event.preventDefault();
+      const id = document.getElementById('priceItemId').value;
+      const payload = {
+        category: document.getElementById('priceCategory').value,
+        service: document.getElementById('priceServiceName').value.trim(),
+        price: Math.max(0, parseFloat(document.getElementById('priceAmount').value) || 0),
+        turnaround: document.getElementById('priceTurnaround').value.trim(),
+        notes: document.getElementById('priceNotes').value.trim()
+      };
+
+      if (!payload.service) return;
+
+      if (id) {
+        const idx = priceList.findIndex(p => p.id === id);
+        if (idx !== -1) {
+          priceList[idx] = { ...priceList[idx], ...payload };
+          showToast('Voce listino aggiornata');
+        }
+      } else {
+        priceList.push({
+          id: 'pr-' + Date.now(),
+          ...payload
+        });
+        showToast('Nuova voce aggiunta al listino');
+      }
+
+      savePriceListToStorage();
+      closePriceModal();
+      renderPriceList();
+    }
+
+    function usePriceInNewOrder(priceId) {
+      const item = priceList.find(p => p.id === priceId);
+      if (!item) return;
+      openModal(null, item);
+    }
+
+    function askDeletePriceItem(priceId) {
+      const item = priceList.find(p => p.id === priceId);
+      if (!item) return;
+      openConfirmModal(
+        'Elimina voce dal listino',
+        `Vuoi rimuovere "${item.service}" (${formatEuro(item.price)}) dal listino prezzi?`,
+        () => {
+          priceList = priceList.filter(p => p.id !== priceId);
+          savePriceListToStorage();
+          renderPriceList();
+          showToast('Voce rimossa dal listino');
+        }
+      );
+    }
+
+    // --- MODALE CONFERMA ---
+    function askDeleteOrder(id) {
+      const order = orders.find(o => o.id === id);
+      if (!order) return;
+      openConfirmModal(
+        'Elimina scheda lavoro',
+        `Vuoi eliminare definitivamente la scheda di ${order.customerName} (${order.garmentType})?`,
+        () => {
+          orders = orders.filter(o => o.id !== id);
+          saveOrdersToStorage();
+          render();
+          showToast('Scheda eliminata');
+        }
+      );
+    }
+
+    // --- BACKUP ---
+    const BACKUP_META_KEY = 'cruna_d_oro_backup_meta_v1';
+
+    function getBackupMeta() {
+      try {
+        return JSON.parse(localStorage.getItem(BACKUP_META_KEY) || '{}');
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function setBackupMeta(meta) {
+      writeData(BACKUP_META_KEY, { ...getBackupMeta(), ...meta });
+    }
+
+    function recordBackupExport() {
+      setBackupMeta({
+        lastExportAt: new Date().toISOString(),
+        changesSinceBackup: 0
+      });
+      renderBackupStatus();
+    }
+
+    function trackChangeForBackup() {
+      const meta = getBackupMeta();
+      const count = (Number(meta.changesSinceBackup) || 0) + 1;
+      setBackupMeta({ changesSinceBackup: count });
+      renderBackupStatus();
+    }
+
+    function renderBackupStatus() {
+      const meta = getBackupMeta();
+      const changes = Number(meta.changesSinceBackup) || 0;
+      const lastDate = meta.lastExportAt ? new Date(meta.lastExportAt) : null;
+      const formattedLast = lastDate
+        ? lastDate.toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })
+        : 'Mai effettuato';
+
+      const statusEl = document.getElementById('backupStatusInfo');
+      if (statusEl) {
+        statusEl.textContent = `Ultimo backup: ${formattedLast} · Modifiche non esportate: ${changes}`;
+      }
+
+      if (changes >= 10) {
+        showToast('Hai 10+ modifiche senza backup: scarica una copia JSON dal menu');
+      }
+    }
+
+    function exportBackup() {
+      const data = { app: 'cruna-doro', version: 1, orders, priceList, shopSchedule };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      a.download = `backup-cruna-doro-${toIsoDate(new Date())}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      recordBackupExport();
+    }
+
+    async function importBackup(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      let data;
+      try { data = JSON.parse(await file.text()); } catch (e) { data = null; }
+      const safeList = list => Array.isArray(list) && list.every(x => x && /^[\w-]+$/.test(x.id));
+      if (!data || data.app !== 'cruna-doro' || !safeList(data.orders) || !safeList(data.priceList)
+          || !data.shopSchedule?.weeklyHours || !safeList(data.shopSchedule.customClosures)) {
+        showToast('File di backup non valido');
+        return;
+      }
+      openConfirmModal('Ripristina backup',
+        `Schede, listino e orari attuali verranno sostituiti con quelli del file (${data.orders.length} schede).`,
+        () => {
+          orders = data.orders;
+          priceList = data.priceList;
+          shopSchedule = data.shopSchedule;
+          saveOrdersToStorage();
+          savePriceListToStorage();
+          saveShopScheduleToStorage();
+          updateHeaderShopStatus();
+          resetFiltersAndSearch();
+          selectMenuSection('board');
+          showToast('Backup ripristinato');
+        });
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      pendingConfirmCallback = onConfirm;
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      pendingConfirmCallback = null;
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('confirmActionBtn').addEventListener('click', () => {
+      if (typeof pendingConfirmCallback === 'function') {
+        pendingConfirmCallback();
+      }
+      closeConfirmModal();
+    });
+    // --- SUPABASE CLOUD SYNC ---
+    const SUPABASE_URL = 'https://xebpnphrlazunayqxgjf.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_3xSCeEgtv33_dOIrxha94g_L3M8uHHK';
+    const sbClient = (window.supabase && SUPABASE_URL && !SUPABASE_ANON_KEY.startsWith('INCOLLA_'))
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    let isSyncingFromCloud = false;
+    let cloudSyncTimer = null;
+
+    async function ensureSupabaseSession(email = null, password = null) {
+      if (!sbClient) return null;
+      const { data: { session } } = await sbClient.auth.getSession();
+      if (session) return session;
+      if (!email || !password) return null;
+      const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        showToast('Accesso Supabase non riuscito: controlla email e password');
+        return null;
+      }
+      return data.session;
+    }
+
+    async function promptSupabaseLogin() {
+      if (!sbClient) {
+        showToast('Configura prima SUPABASE_URL e SUPABASE_ANON_KEY in index.html');
+        return;
+      }
+      const email = window.prompt('Email utente negozio (Supabase):');
+      if (!email) return;
+      const password = window.prompt('Password utente negozio:');
+      if (!password) return;
+      const session = await ensureSupabaseSession(email.trim(), password);
+      if (session) {
+        showToast('Connesso a Supabase: sincronizzazione attiva');
+        await pullFromSupabase(true);
+      }
+    }
+
+    async function pushStateToSupabase() {
+      if (!sbClient || isSyncingFromCloud || !navigator.onLine) return;
+      const { data: { session } } = await sbClient.auth.getSession();
+      if (!session) return;
+
+      const rows = [
+        { key: 'orders', payload: orders, updated_at: new Date().toISOString() },
+        { key: 'priceList', payload: priceList, updated_at: new Date().toISOString() },
+        { key: 'shopSchedule', payload: shopSchedule, updated_at: new Date().toISOString() }
+      ];
+
+      const { error } = await sbClient.from('shop_state').upsert(rows, { onConflict: 'key' });
+      if (error) {
+        console.warn('Errore sync verso Supabase:', error.message);
+      }
+    }
+
+    function scheduleCloudPush() {
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = setTimeout(() => {
+        pushStateToSupabase();
+      }, 600);
+    }
+
+    async function pullFromSupabase(forceOverwriteLocal = false) {
+      if (!sbClient || !navigator.onLine) return;
+      const { data: { session } } = await sbClient.auth.getSession();
+      if (!session) return;
+
+      const { data, error } = await sbClient
+        .from('shop_state')
+        .select('key, payload, updated_at');
+
+      if (error || !Array.isArray(data) || data.length === 0) return;
+
+      const byKey = Object.fromEntries(data.map(row => [row.key, row.payload]));
+      isSyncingFromCloud = true;
+      try {
+        if (Array.isArray(byKey.orders) && (forceOverwriteLocal || orders.length === 0)) {
+          orders = byKey.orders;
+          writeData(STORAGE_KEY, orders);
+        }
+        if (Array.isArray(byKey.priceList) && (forceOverwriteLocal || priceList.length === 0)) {
+          priceList = byKey.priceList;
+          writeData(PRICELIST_KEY, priceList);
+        }
+        if (byKey.shopSchedule && byKey.shopSchedule.weeklyHours) {
+          shopSchedule = {
+            weeklyHours: { ...DEFAULT_SHOP_SCHEDULE.weeklyHours, ...byKey.shopSchedule.weeklyHours },
+            customClosures: Array.isArray(byKey.shopSchedule.customClosures) ? byKey.shopSchedule.customClosures : []
+          };
+          writeData(SCHEDULE_KEY, shopSchedule);
+        }
+        updateHeaderShopStatus();
+        renderBackupStatus();
+        if (activeSection === 'pricelist') renderPriceList();
+        else if (activeSection === 'agenda') { renderWeeklyAgenda(); renderCustomClosuresChips(); }
+        else render();
+      } finally {
+        isSyncingFromCloud = false;
+      }
+    }
+
+    // --- TOAST & ESC ---
+    let toastTimeout = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeBrandMenu();
+        closeModal();
+        closePriceModal();
+        closeShopScheduleModal();
+        closeConfirmModal();
+        closeWaModal();
+      }
+    });
+
+    loadShopSchedule();
+    loadOrders();
+    loadPriceList();
+    updateHeaderShopStatus();
+    renderBackupStatus();
+    setFilter('Tutti Attivi');
+    selectMenuSection('board');
+    pullFromSupabase(false);
+    // Se l'app resta aperta fino al giorno dopo, aggiorna "oggi" quando torna visibile
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      updateHeaderShopStatus();
+      selectMenuSection(activeSection);
+    });
+    // Chiede al browser di non cancellare i dati per liberare spazio
+    navigator.storage?.persist?.();
+  </script>
+</body>
+</html>
+
