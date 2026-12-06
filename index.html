@@ -85,9 +85,18 @@
                     Bacheca Lavori
                   </span>
                 </div>
-                <p id="headerShopStatusLine" class="text-xs sm:text-sm text-ivory-300 mt-0.5">
-                  Sartoria &amp; Merceria · Carini
-                </p>
+               <div class="flex items-center gap-2 flex-wrap mt-0.5">
+                  <p id="headerShopStatusLine" class="text-xs sm:text-sm text-ivory-300">
+                    Sartoria &amp; Merceria · Carini
+                  </p>
+                  <span
+                    id="cloudStatusBadge"
+                    class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full bg-navy-800 text-ivory-300 border border-ivory-100/15"
+                  >
+                    <span id="cloudStatusDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                    <span id="cloudStatusText">Locale</span>
+                  </span>
+                </div>
               </div>
             </button>
 
@@ -2535,7 +2544,47 @@
 
     let isSyncingFromCloud = false;
     let cloudSyncTimer = null;
+    let lastCloudAuthSession = null;
 
+    function updateCloudStatusBadge(state) {
+      const badge = document.getElementById('cloudStatusBadge');
+      const dot = document.getElementById('cloudStatusDot');
+      const text = document.getElementById('cloudStatusText');
+      if (!badge || !dot || !text) return;
+
+      const styles = {
+        synced: {
+          badge: 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40',
+          dot: 'bg-emerald-400',
+          label: 'Cloud OK'
+        },
+        syncing: {
+          badge: 'bg-amber-950/80 text-gold-400 border-gold-400/40',
+          dot: 'bg-gold-400 animate-pulse',
+          label: 'Salvataggio...'
+        },
+        offline: {
+          badge: 'bg-rose-950/80 text-rose-300 border-rose-500/40',
+          dot: 'bg-rose-400',
+          label: 'Offline'
+        },
+        error: {
+          badge: 'bg-rose-950/80 text-rose-300 border-rose-500/40',
+          dot: 'bg-rose-400',
+          label: 'Errore Cloud'
+        },
+        local: {
+          badge: 'bg-navy-800 text-ivory-300 border-ivory-100/15',
+          dot: 'bg-slate-400',
+          label: 'Solo Locale'
+        }
+      };
+
+      const cfg = styles[state] || styles.local;
+      badge.className = `inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full border transition ${cfg.badge}`;
+      dot.className = `w-1.5 h-1.5 rounded-full shrink-0 ${cfg.dot}`;
+      text.textContent = cfg.label;
+    }
     function updateCloudAuthUI(session) {
       const dot = document.getElementById('cloudAuthDot');
       const label = document.getElementById('cloudAuthLabel');
