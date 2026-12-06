@@ -1798,3 +1798,30 @@
     }
   }
 }
+/* Stili che mancavano nella compilazione di Tailwind */
+@keyframes pulse { 50% { opacity: 0.5; } }
+@layer utilities {
+  .animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  .h-1\.5 { height: calc(var(--spacing) * 1.5); }
+  .w-1\.5 { width: calc(var(--spacing) * 1.5); }
+  .w-px { width: 1px; }
+  .my-1 { margin-block: var(--spacing); }
+  :where(.space-y-3\.5 > :not(:last-child)) { margin-block-end: calc(var(--spacing) * 3.5); }
+  .bg-amber-950\/80 { background-color: color-mix(in oklab, oklch(27.9% 0.077 45.635) 80%, transparent); }
+  .bg-emerald-950\/80 { background-color: color-mix(in oklab, oklch(26.2% 0.051 172.552) 80%, transparent); }
+  .bg-rose-950\/80 { background-color: color-mix(in oklab, oklch(27.1% 0.105 12.094) 80%, transparent); }
+  .bg-emerald-400 { background-color: oklch(76.5% 0.177 163.223); }
+  .bg-emerald-500 { background-color: oklch(69.6% 0.17 162.48); }
+  .bg-rose-400 { background-color: oklch(71.2% 0.194 13.428); }
+  .bg-slate-300 { background-color: var(--color-slate-300); }
+  .bg-slate-400 { background-color: var(--color-slate-400); }
+  .bg-ivory-300 { background-color: var(--color-ivory-300); }
+  .border-emerald-500\/40 { border-color: color-mix(in oklab, oklch(69.6% 0.17 162.48) 40%, transparent); }
+  .border-rose-500\/40 { border-color: color-mix(in oklab, oklch(64.5% 0.246 16.439) 40%, transparent); }
+  .border-plum-300 { border-color: #D8B4FE; }
+  .border-slate-100 { border-color: var(--color-slate-100); }
+  .text-emerald-300 { color: var(--color-emerald-300); }
+  .text-emerald-800 { color: var(--color-emerald-800); }
+  .text-rose-300 { color: var(--color-rose-300); }
+  @media (hover: hover) { .hover\:bg-slate-50:hover { background-color: oklch(98.4% 0.003 247.858); } }
+}

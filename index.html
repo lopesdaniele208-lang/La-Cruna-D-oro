@@ -431,6 +431,7 @@
             <div>
               <span class="block text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">Incassato nel periodo</span>
               <span id="archivePeriodRevenue" class="text-lg font-extrabold text-emerald-700">€ 0,00</span>
+              <span id="archivePeriodDue" class="block text-xs font-bold text-bordeaux-600"></span>
             </div>
           </div>
         </div>
@@ -959,6 +960,7 @@
     const STORAGE_KEY = 'cruna_d_oro_orders_v1';
     const PRICELIST_KEY = 'cruna_d_oro_pricelist_v1';
     const SCHEDULE_KEY = 'cruna_d_oro_schedule_v1';
+    const SYNC_BASE_KEY = 'cruna_d_oro_sync_base_v2';
 
     const DEFAULT_SHOP_SCHEDULE = {
       weeklyHours: {
@@ -1152,6 +1154,7 @@
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
       try { if (raw) localStorage.setItem(key + '_corrotto', raw); } catch (e) {}
+      try { localStorage.removeItem(SYNC_BASE_KEY); } catch (e) {}
       return fallback;
     }
 
@@ -1269,43 +1272,52 @@
       }
     }
 
-    function updateArchiveRetention(monthsValue) {
-      shopSchedule.archiveRetentionMonths = Math.max(0, parseInt(monthsValue, 10) || 0);
-      saveShopScheduleToStorage();
-      const removed = cleanupOldArchivedOrders(true);
-      if (removed === 0) {
-        showToast(shopSchedule.archiveRetentionMonths > 0
-          ? `Pulizia automatica impostata oltre ${shopSchedule.archiveRetentionMonths} mesi`
-          : 'Pulizia automatica disattivata');
-      }
-      render();
+    function getBalanceDue(o) {
+      return Math.max(0, (Number(o.totalPrice) || 0) - (Number(o.depositPaid) || 0));
     }
 
-    function cleanupOldArchivedOrders(notify = false) {
-      const months = Number(shopSchedule.archiveRetentionMonths) || 0;
-      if (months <= 0) return 0;
-
+    // Schede eliminabili dalla pulizia: consegnate, già saldate e più vecchie del periodo
+    function getExpiredOrders(months) {
+      if (months <= 0) return [];
       const cutoff = new Date();
       cutoff.setMonth(cutoff.getMonth() - months);
       const cutoffIso = toIsoDate(cutoff);
-
-      const before = orders.length;
-      orders = orders.filter(o => {
-        if (o.status !== 'Consegnato') return true;
+      return orders.filter(o => {
+        if (o.status !== 'Consegnato' || getBalanceDue(o) > 0.001) return false;
         const refDate = o.deliveredAt || o.deliveryDate || '';
-        if (!refDate) return true;
-        return refDate >= cutoffIso;
+        return refDate !== '' && refDate < cutoffIso;
       });
-
-      const removedCount = before - orders.length;
-      if (removedCount > 0) {
-        saveOrdersToStorage();
-        if (notify) {
-          showToast(`Archivio ripulito: rimosse ${removedCount} ${removedCount === 1 ? 'scheda vecchia' : 'schede vecchie'}`);
-        }
-      }
-      return removedCount;
     }
+
+    function updateArchiveRetention(monthsValue) {
+      const months = Math.max(0, parseInt(monthsValue, 10) || 0);
+      const count = getExpiredOrders(months).length;
+      const apply = () => {
+        shopSchedule.archiveRetentionMonths = months;
+        saveShopScheduleToStorage();
+        if (cleanupOldArchivedOrders(true) === 0) {
+          showToast(months > 0 ? `Pulizia automatica impostata oltre ${months} mesi` : 'Pulizia automatica disattivata');
+        }
+        render();
+      };
+      if (count === 0) return apply();
+      openConfirmModal('Eliminare le schede vecchie?',
+        `${count === 1 ? 'Verrà eliminata definitivamente 1 scheda consegnata e saldata' : `Verranno eliminate definitivamente ${count} schede consegnate e saldate`} da oltre ${months} mesi, e in futuro la pulizia continuerà in automatico. Se vuoi conservarne una copia, annulla e salva prima un backup.`,
+        apply,
+        () => populateArchiveYearOptions());
+    }
+
+    function cleanupOldArchivedOrders(notify = false) {
+      const expired = new Set(getExpiredOrders(Number(shopSchedule.archiveRetentionMonths) || 0));
+      if (expired.size === 0) return 0;
+      orders = orders.filter(o => !expired.has(o));
+      saveOrdersToStorage();
+      if (notify) {
+        showToast(`Archivio ripulito: rimosse ${expired.size} ${expired.size === 1 ? 'scheda vecchia' : 'schede vecchie'}`);
+      }
+      return expired.size;
+    }
+
     // --- TENDINA LOGO & SEZIONI ---
     function toggleBrandMenu(event) {
       if (event) event.stopPropagation();
@@ -1403,7 +1415,7 @@
           filterTabs.classList.add('hidden');
           switchToArchiveLink.classList.add('hidden');
           switchToBoardLink.classList.remove('hidden');
-          viewSubtitle.textContent = 'Archivio Consegnati — storico capi già ritirati e saldati';
+          viewSubtitle.textContent = 'Archivio Consegnati — storico capi già ritirati';
         } else {
           if (archiveControlsBar) archiveControlsBar.classList.add('hidden');
           pill.textContent = 'Bacheca Lavori';
@@ -1783,10 +1795,8 @@
       const todayStr = toIsoDate(new Date());
       const ritiriOggiCount = readyOrders.filter(o => o.deliveryDate === todayStr).length;
 
-      const totalBalanceDue = activeOrders.reduce((sum, o) => {
-        const balance = Math.max(0, (Number(o.totalPrice) || 0) - (Number(o.depositPaid) || 0));
-        return sum + balance;
-      }, 0);
+      // Conta anche i capi consegnati ma non ancora pagati
+      const totalBalanceDue = orders.reduce((sum, o) => sum + getBalanceDue(o), 0);
 
       document.getElementById('statAttivi').textContent = activeOrders.length;
       document.getElementById('statProve').textContent = fittingCount;
@@ -1915,7 +1925,12 @@
       if (activeSection === 'archive') {
         const countEl = document.getElementById('archivePeriodCount');
         const revEl = document.getElementById('archivePeriodRevenue');
-        const periodRevenue = filtered.reduce((sum, o) => sum + (Number(o.totalPrice) || 0), 0);
+        const periodRevenue = filtered.reduce((sum, o) => sum + (Number(o.totalPrice) || 0) - getBalanceDue(o), 0);
+        const periodDue = filtered.reduce((sum, o) => sum + getBalanceDue(o), 0);
+        const dueEl = document.getElementById('archivePeriodDue');
+        if (dueEl) {
+          dueEl.textContent = periodDue > 0 ? `Ancora da riscuotere: ${formatEuro(periodDue)}` : '';
+        }
         if (countEl) countEl.textContent = filtered.length;
         if (revEl) revEl.textContent = formatEuro(periodRevenue);
       }
@@ -2063,6 +2078,10 @@
                   }
                 </div>
               ` : `
+                ${balance > 0.001 ? `
+                <button type="button" onclick="collectBalance('${order.id}')" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm transition">
+                  Registra saldo incassato (${formatEuro(balance)})
+                </button>` : ''}
                 <button
                   onclick="restoreToBoard('${order.id}')"
                   class="w-full py-2.5 px-3 rounded-xl bg-ivory-200 hover:bg-ivory-300 text-navy-900 font-extrabold text-xs sm:text-sm transition"
@@ -2071,7 +2090,7 @@
                 </button>
               `}
 
-              ${!isArchived && order.customerPhone ? `
+              ${(!isArchived || balance > 0.001) && order.customerPhone ? `
                 <button type="button" onclick="openWhatsApp('${order.id}')" class="w-full py-2.5 px-3 rounded-xl bg-[#25D366] text-navy-950 font-extrabold text-sm">
                   Avvisa su WhatsApp
                 </button>` : ''}
@@ -2136,7 +2155,9 @@
       const total = Number(order.totalPrice) || 0;
       const balance = Math.max(0, total - (Number(order.depositPaid) || 0));
       const deliver = () => {
-        if (balance > 0) order.depositPaid = total;
+        const order = orders.find(o => o.id === id);
+        if (!order) return;
+        if (balance > 0) order.depositPaid = Number(order.totalPrice) || 0;
         order.status = 'Consegnato';
         order.deliveredAt = toIsoDate(new Date());
         saveOrdersToStorage();
@@ -2150,6 +2171,21 @@
       } else {
         deliver();
       }
+    }
+
+    function collectBalance(id) {
+      const order = orders.find(o => o.id === id);
+      if (!order) return;
+      openConfirmModal('Saldo incassato?',
+        `Registri l'incasso di ${formatEuro(getBalanceDue(order))} da ${order.customerName}.`,
+        () => {
+          const current = orders.find(o => o.id === id);
+          if (!current) return;
+          current.depositPaid = Number(current.totalPrice) || 0;
+          saveOrdersToStorage();
+          render();
+          showToast('Saldo registrato');
+        });
     }
 
     function restoreToBoard(id) {
@@ -2185,7 +2221,8 @@
       document.getElementById('waDate').value = '';
       document.getElementById('waDate').min = toIsoDate(new Date());
       document.getElementById('waUpdateDate').checked = true;
-      setWaType(order.status === 'Pronto' ? 'pronto' : 'info');
+      setWaType(order.status === 'Consegnato' ? 'saldo' : order.status === 'Pronto' ? 'pronto' : 'info');
+      document.querySelectorAll('.wa-type').forEach(b => b.classList.toggle('hidden', order.status === 'Consegnato'));
       const modal = document.getElementById('waModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -2218,6 +2255,7 @@
       const hello = `Gentile ${o.customerName},\n`;
       const sign = `\n\nLa Cruna d'Oro - artigianato sartoriale`;
       const texts = {
+        saldo: `le ricordiamo il saldo di ${formatEuro(due)} per il suo capo (${o.garmentType}), già ritirato. La ringraziamo.`,
         pronto: `il suo capo (${o.garmentType}) è pronto per il ritiro.` + (due > 0 ? ` Saldo da versare: ${formatEuro(due)}.` : '') + ' La aspettiamo negli orari di apertura.',
         rinvio: `ci scusiamo, dobbiamo rimandare la consegna del suo capo (${o.garmentType}). La nuova data prevista è ${date ? formatDate(date) : '[scegli la data]'}. Ci faccia sapere se per lei va bene.`,
         info: `avremmo bisogno di qualche informazione in più sul suo capo (${o.garmentType}). Può risponderci o passare in negozio quando le è comodo?`
@@ -2723,7 +2761,10 @@
         });
     }
 
-    function openConfirmModal(title, message, onConfirm) {
+    let pendingCancelCallback = null;
+
+    function openConfirmModal(title, message, onConfirm, onCancel = null) {
+      pendingCancelCallback = onCancel;
       document.getElementById('confirmTitle').textContent = title;
       document.getElementById('confirmMessage').textContent = message;
       pendingConfirmCallback = onConfirm;
@@ -2733,13 +2774,17 @@
     }
 
     function closeConfirmModal() {
+      const cancel = pendingCancelCallback;
+      pendingCancelCallback = null;
       pendingConfirmCallback = null;
+      if (cancel) cancel();
       const modal = document.getElementById('confirmModal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
     }
 
     document.getElementById('confirmActionBtn').addEventListener('click', () => {
+      pendingCancelCallback = null;
       if (typeof pendingConfirmCallback === 'function') {
         pendingConfirmCallback();
       }
@@ -2806,7 +2851,7 @@
       dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0';
       label.textContent = session.user.email;
       sub.textContent = 'Connesso · Tocca per disconnettere';
-      updateCloudStatusBadge(navigator.onLine ? 'synced' : 'offline');
+      if (!navigator.onLine) updateCloudStatusBadge('offline');
     } else {
       dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-300 shrink-0';
       label.textContent = 'Accedi al Cloud';
@@ -2841,7 +2886,7 @@
       if (session) {
         updateCloudAuthUI(session);
         showToast('Connesso a Supabase: sincronizzazione attiva');
-        await pullFromSupabase(true);
+        await syncWithCloud();
       }
     }
 
@@ -2867,137 +2912,233 @@
       }
     }
 
-    const LOCAL_SYNC_TS_KEY = 'cruna_doro_last_sync_ts';
+    const LEGACY_SYNC_TS_KEY = 'cruna_doro_last_sync_ts';
     let realtimeChannel = null;
+    let syncRunning = false;
+    let syncAgain = false;
 
-    function getLocalSyncTimestamps() {
+    // JSON con chiavi ordinate: il database può restituirle in un ordine diverso
+    function stableStringify(value) {
+      if (Array.isArray(value)) return '[' + value.map(stableStringify).join(',') + ']';
+      if (value && typeof value === 'object') {
+        return '{' + Object.keys(value).filter(k => value[k] !== undefined).sort()
+          .map(k => JSON.stringify(k) + ':' + stableStringify(value[k])).join(',') + '}';
+      }
+      return JSON.stringify(value) ?? 'null';
+    }
+
+    // Impronta breve di un record, per capire se è cambiato dall'ultima sincronizzazione
+    function fingerprint(value) {
+      if (value === undefined) return undefined;
+      const text = stableStringify(value);
+      let a = 5381, b = 52711;
+      for (let i = 0; i < text.length; i++) {
+        const c = text.charCodeAt(i);
+        a = (a * 33 ^ c) >>> 0;
+        b = (b * 31 + c) >>> 0;
+      }
+      return `${a.toString(36)}.${b.toString(36)}.${text.length}`;
+    }
+
+    // Ogni scheda, voce di listino e chiusura diventa una riga a sé
+    function toRecords(orderList, prices, schedule) {
+      const map = new Map();
+      (orderList || []).forEach(o => map.set('order:' + o.id, o));
+      (prices || []).forEach(p => map.set('price:' + p.id, p));
+      if (schedule && schedule.weeklyHours) {
+        (schedule.customClosures || []).forEach(c => map.set('closure:' + c.id, c));
+        map.set('settings:hours', schedule.weeklyHours);
+        if (schedule.archiveRetentionMonths !== undefined) {
+          map.set('settings:retention', { months: Number(schedule.archiveRetentionMonths) || 0 });
+        }
+      }
+      return map;
+    }
+
+    function applyRecords(records) {
+      const pick = prefix => [...records].filter(([k]) => k.startsWith(prefix)).map(([, v]) => v);
+      orders = pick('order:');
+      priceList = pick('price:');
+      shopSchedule = {
+        weeklyHours: { ...DEFAULT_SHOP_SCHEDULE.weeklyHours, ...(records.get('settings:hours') || {}) },
+        customClosures: pick('closure:').sort((a, b) => a.startDate.localeCompare(b.startDate)),
+        archiveRetentionMonths: Number(records.get('settings:retention')?.months) || 0
+      };
+      writeData(STORAGE_KEY, orders);
+      writeData(PRICELIST_KEY, priceList);
+      writeData(SCHEDULE_KEY, shopSchedule);
+    }
+
+    // Rilegge i dati salvati (un'altra finestra dell'app può averli cambiati)
+    function reloadLocalData() {
+      loadShopSchedule();
+      if (localStorage.getItem(STORAGE_KEY) !== null) loadOrders();
+      if (localStorage.getItem(PRICELIST_KEY) !== null) loadPriceList();
+    }
+
+    function getSyncBase() {
       try {
-        return JSON.parse(localStorage.getItem(LOCAL_SYNC_TS_KEY) || '{}');
-      } catch {
-        return {};
+        const base = JSON.parse(localStorage.getItem(SYNC_BASE_KEY));
+        // Se i dati locali sono spariti non vanno interpretati come cancellazioni
+        if (base && localStorage.getItem(STORAGE_KEY) === null && Object.keys(base).some(k => k.startsWith('order:'))) return null;
+        return base;
+      } catch (e) {
+        return null;
       }
     }
 
-    function setLocalSyncTimestamps(tsMap) {
-      localStorage.setItem(LOCAL_SYNC_TS_KEY, JSON.stringify(tsMap));
+    function isValidRecord(key, data) {
+      if (!data || typeof data !== 'object') return false;
+      if (key.startsWith('settings:')) return true;
+      return /^[\w-]+$/.test(data.id) && key.endsWith(':' + data.id);
     }
 
-    async function pushStateToSupabase() {
-      if (!sbClient || isSyncingFromCloud || !navigator.onLine) return;
-      const { data: { session } } = await sbClient.auth.getSession();
-      if (!session) return;
-
-      const nowIso = new Date().toISOString();
-      const rows = [
-        { key: 'orders', payload: orders, updated_at: nowIso },
-        { key: 'priceList', payload: priceList, updated_at: nowIso },
-        { key: 'shopSchedule', payload: shopSchedule, updated_at: nowIso }
-      ];
-
-      const { error } = await sbClient.from('shop_state').upsert(rows, { onConflict: 'key' });
-      if (error) {
-        console.warn('Errore sync verso Supabase:', error.message);
-        return;
+    async function fetchCloudRows() {
+      const rows = [];
+      for (;;) {
+        const { data, error } = await sbClient.from('shop_state')
+          .select('key, payload, updated_at')
+          .order('key')
+          .range(rows.length, rows.length + 999);
+        if (error) throw error;
+        if (!data || data.length === 0) return rows;
+        rows.push(...data);
       }
+    }
 
-      setLocalSyncTimestamps({
-        orders: nowIso,
-        priceList: nowIso,
-        shopSchedule: nowIso
+    // Unisce cloud e dispositivo. Restituisce i record uniti e lo stato noto del cloud.
+    function mergeWithCloud(rows) {
+      const local = toRecords(orders, priceList, shopSchedule);
+      const merged = new Map(local);
+      const remote = new Map();
+      const legacy = {};
+      rows.forEach(row => {
+        if (/^(order|price|closure|settings):/.test(row.key)) remote.set(row.key, row.payload);
+        else legacy[row.key] = row;
       });
+
+      let base = getSyncBase();
+      const firstSync = !base;
+      base = base || {};
+
+      remote.forEach((payload, key) => {
+        const data = payload && !payload.deleted ? payload.data : undefined;
+        if (data !== undefined && !isValidRecord(key, data)) return;
+        const localPrint = fingerprint(local.get(key));
+        // Una modifica locale non ancora inviata ha la precedenza
+        if (!firstSync && localPrint !== base[key]) {
+          if (localPrint === fingerprint(data)) base[key] = localPrint;
+          return;
+        }
+        if (data === undefined) { merged.delete(key); delete base[key]; }
+        else { merged.set(key, data); base[key] = fingerprint(data); }
+      });
+
+      // Primo avvio dopo l'aggiornamento: recupera i dati salvati con il vecchio sistema
+      if (firstSync && remote.size === 0) {
+        let localTs = {};
+        try { localTs = JSON.parse(localStorage.getItem(LEGACY_SYNC_TS_KEY) || '{}'); } catch (e) {}
+        const old = toRecords(legacy.orders?.payload, legacy.priceList?.payload, legacy.shopSchedule?.payload);
+        old.forEach((data, key) => {
+          if (!isValidRecord(key, data)) return;
+          const source = key.startsWith('order:') ? 'orders' : key.startsWith('price:') ? 'priceList' : 'shopSchedule';
+          const localIsCurrent = Date.parse(localTs[source] || 0) >= Date.parse(legacy[source].updated_at || 0);
+          if (!merged.has(key) || !localIsCurrent) merged.set(key, data);
+        });
+      }
+
+      // Il listino di esempio di un dispositivo nuovo non deve aggiungersi a quello vero
+      if (firstSync && (remote.size > 0 || legacy.priceList)) {
+        const oldIds = new Set((legacy.priceList?.payload || []).map(p => 'price:' + p.id));
+        DEMO_PRICELIST.forEach(demo => {
+          const key = 'price:' + demo.id;
+          if (!remote.has(key) && !oldIds.has(key) && fingerprint(merged.get(key)) === fingerprint(demo)) merged.delete(key);
+        });
+      }
+
+      return { merged, base };
+    }
+
+    async function syncWithCloud() {
+      if (!sbClient) return;
+      if (syncRunning) { syncAgain = true; return; }
+      syncRunning = true;
+      try {
+        const { data: { session } } = await sbClient.auth.getSession();
+        updateCloudAuthUI(session);
+        if (!session || !navigator.onLine) return;
+        setupSupabaseRealtime();
+        updateCloudStatusBadge('syncing');
+
+        const rows = await fetchCloudRows();
+        reloadLocalData();
+        const before = stableStringify([...toRecords(orders, priceList, shopSchedule)].sort());
+        const { merged, base } = mergeWithCloud(rows);
+        applyRecords(merged);
+        writeData(SYNC_BASE_KEY, base);
+        if (stableStringify([...toRecords(orders, priceList, shopSchedule)].sort()) !== before) refreshViews();
+
+        // Invia solo ciò che è cambiato su questo dispositivo
+        const current = toRecords(orders, priceList, shopSchedule);
+        const nowIso = new Date().toISOString();
+        const changes = [];
+        new Set([...current.keys(), ...Object.keys(base)]).forEach(key => {
+          const data = current.get(key);
+          if (fingerprint(data) === base[key]) return;
+          changes.push({ key, payload: data === undefined ? { deleted: true } : { data }, updated_at: nowIso });
+        });
+        for (let i = 0; i < changes.length; i += 200) {
+          const chunk = changes.slice(i, i + 200);
+          const { error } = await sbClient.from('shop_state').upsert(chunk, { onConflict: 'key' });
+          if (error) throw error;
+          chunk.forEach(row => {
+            if (row.payload.deleted) delete base[row.key];
+            else base[row.key] = fingerprint(row.payload.data);
+          });
+          writeData(SYNC_BASE_KEY, base);
+        }
+        updateCloudStatusBadge('synced');
+      } catch (error) {
+        console.warn('Errore di sincronizzazione:', error?.message || error);
+        updateCloudStatusBadge(navigator.onLine ? 'error' : 'offline');
+        if (navigator.onLine) {
+          showToast('Sincronizzazione non riuscita: i dati restano su questo dispositivo');
+          clearTimeout(cloudSyncTimer);
+          cloudSyncTimer = setTimeout(syncWithCloud, 30000);
+        }
+      } finally {
+        syncRunning = false;
+        if (syncAgain) { syncAgain = false; scheduleCloudPush(); }
+      }
     }
 
     function scheduleCloudPush() {
       clearTimeout(cloudSyncTimer);
-      cloudSyncTimer = setTimeout(() => {
-        pushStateToSupabase();
-      }, 600);
+      cloudSyncTimer = setTimeout(syncWithCloud, 600);
     }
 
-    async function pullFromSupabase(forceOverwriteLocal = false) {
-      if (!sbClient) return;
-      const { data: { session } } = await sbClient.auth.getSession();
-      updateCloudAuthUI(session);
-      if (!session || !navigator.onLine) return;
-
-      setupSupabaseRealtime();
-
-      const { data, error } = await sbClient
-        .from('shop_state')
-        .select('key, payload, updated_at');
-
-      if (error || !Array.isArray(data) || data.length === 0) return;
-
-      const localTs = getLocalSyncTimestamps();
-      const nextTs = { ...localTs };
-      let hasChanges = false;
-
-      isSyncingFromCloud = true;
-      try {
-        for (const row of data) {
-          const remoteTime = row.updated_at ? Date.parse(row.updated_at) : 0;
-          const localTime = localTs[row.key] ? Date.parse(localTs[row.key]) : 0;
-          const isRemoteNewer = remoteTime > localTime;
-
-          if (row.key === 'orders' && Array.isArray(row.payload)) {
-            if (forceOverwriteLocal || orders.length === 0 || isRemoteNewer) {
-              orders = row.payload;
-              writeData(STORAGE_KEY, orders);
-              if (row.updated_at) nextTs.orders = row.updated_at;
-              hasChanges = true;
-            }
-          } else if (row.key === 'priceList' && Array.isArray(row.payload)) {
-            if (forceOverwriteLocal || priceList.length === 0 || isRemoteNewer) {
-              priceList = row.payload;
-              writeData(PRICELIST_KEY, priceList);
-              if (row.updated_at) nextTs.priceList = row.updated_at;
-              hasChanges = true;
-            }
-          } else if (row.key === 'shopSchedule' && row.payload && row.payload.weeklyHours) {
-            if (forceOverwriteLocal || isRemoteNewer) {
-              shopSchedule = {
-                weeklyHours: { ...DEFAULT_SHOP_SCHEDULE.weeklyHours, ...row.payload.weeklyHours },
-                customClosures: Array.isArray(row.payload.customClosures) ? row.payload.customClosures : []
-              };
-              writeData(SCHEDULE_KEY, shopSchedule);
-              if (row.updated_at) nextTs.shopSchedule = row.updated_at;
-              hasChanges = true;
-            }
-          }
-        }
-
-        if (hasChanges) {
-          setLocalSyncTimestamps(nextTs);
-          updateHeaderShopStatus();
-          renderBackupStatus();
-          if (activeSection === 'pricelist') renderPriceList();
-          else if (activeSection === 'agenda') { renderWeeklyAgenda(); renderCustomClosuresChips(); }
-          else render();
-        }
-      } finally {
-        isSyncingFromCloud = false;
-      }
+    function refreshViews() {
+      updateHeaderShopStatus();
+      updateMenuCounters();
+      if (activeSection === 'pricelist') renderPriceList();
+      else if (activeSection === 'agenda') { renderWeeklyAgenda(); renderCustomClosuresChips(); }
+      else render();
     }
 
     function setupSupabaseRealtime() {
       if (!sbClient || realtimeChannel) return;
       realtimeChannel = sbClient
         .channel('shop-state-live')
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'shop_state' },
-          () => {
-            if (!isSyncingFromCloud) {
-              pullFromSupabase(false);
-            }
-          }
-        )
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'shop_state' }, scheduleCloudPush)
         .subscribe();
     }
 
-    window.addEventListener('online', async () => {
-      await pullFromSupabase(false);
-      await pushStateToSupabase();
+    window.addEventListener('online', syncWithCloud);
+    window.addEventListener('offline', () => updateCloudStatusBadge('offline'));
+    window.addEventListener('storage', (e) => {
+      if (![STORAGE_KEY, PRICELIST_KEY, SCHEDULE_KEY].includes(e.key)) return;
+      reloadLocalData();
+      refreshViews();
     });
 
     // --- TOAST & ESC ---
@@ -3048,13 +3189,13 @@
     updateMenuCounters();
     setFilter('Tutti Attivi');
     selectMenuSection('board');
-    pullFromSupabase(false);
+    syncWithCloud();
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) return;
       updateHeaderShopStatus();
       selectMenuSection(activeSection);
-      pullFromSupabase(false);
+      syncWithCloud();
     });
 
     navigator.storage?.persist?.();
