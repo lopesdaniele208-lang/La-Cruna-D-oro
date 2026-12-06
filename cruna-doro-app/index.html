@@ -181,18 +181,18 @@
                   </div>
                 </button>
                 <div class="border-t border-slate-100 my-1"></div>
-<button
-  type="button"
-  id="cloudAuthMenuBtn"
-  onclick="handleCloudAuthClick()"
-  class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-50 transition-colors flex items-center gap-2.5"
->
-  <span id="cloudAuthDot" class="w-2.5 h-2.5 rounded-full bg-slate-300 shrink-0"></span>
-  <div class="min-w-0 flex-1">
-    <div id="cloudAuthLabel" class="text-sm font-bold text-navy-900 truncate">Accedi al Cloud</div>
-    <div id="cloudAuthSub" class="text-[11px] text-slate-500 truncate">Sincronizzazione tra dispositivi</div>
-  </div>
-</button>
+                <button
+                  type="button"
+                  id="cloudAuthMenuBtn"
+                  onclick="handleCloudAuthClick()"
+                  class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-50 transition-colors flex items-center gap-2.5"
+                >
+                  <span id="cloudAuthDot" class="w-2.5 h-2.5 rounded-full bg-slate-300 shrink-0"></span>
+                  <div class="min-w-0 flex-1">
+                    <div id="cloudAuthLabel" class="text-sm font-bold text-navy-900 truncate">Accedi al Cloud</div>
+                    <div id="cloudAuthSub" class="text-[11px] text-slate-500 truncate">Sincronizzazione tra dispositivi</div>
+                  </div>
+                </button>
               </div>
 
               <div class="bg-ivory-100 px-4 py-2.5 border-t border-ivory-300 space-y-1.5">
@@ -887,8 +887,6 @@
     const PRICELIST_KEY = 'cruna_d_oro_pricelist_v1';
     const SCHEDULE_KEY = 'cruna_d_oro_schedule_v1';
 
-    // Orari standard registrati online per "La Cruna D'Oro" (Carini):
-    // Lunedì - Venerdì: 08:30-13:00 / 15:30-18:00, Sabato e Domenica chiuso (modificabili dall'app)
     const DEFAULT_SHOP_SCHEDULE = {
       weeklyHours: {
         1: { open: true, label: 'Lunedì', slots: '08:30–13:00 / 15:30–18:00' },
@@ -899,7 +897,7 @@
         6: { open: false, label: 'Sabato', slots: 'Chiuso' },
         0: { open: false, label: 'Domenica', slots: 'Chiuso' }
       },
-      customClosures: [] // [{ id, startDate, endDate, reason }]
+      customClosures: []
     };
 
     let shopSchedule = JSON.parse(JSON.stringify(DEFAULT_SHOP_SCHEDULE));
@@ -923,8 +921,8 @@
 
     function saveShopScheduleToStorage() {
       writeData(SCHEDULE_KEY, shopSchedule);
-    trackChangeForBackup();
-    scheduleCloudPush();
+      trackChangeForBackup();
+      scheduleCloudPush();
     }
 
     // Calcolo Pasqua e festività nazionali italiane
@@ -1078,7 +1076,6 @@
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
-      // Dati illeggibili: se ne conserva una copia prima che vengano sovrascritti
       try { if (raw) localStorage.setItem(key + '_corrotto', raw); } catch (e) {}
       return fallback;
     }
@@ -1098,9 +1095,9 @@
 
     function saveOrdersToStorage() {
       writeData(STORAGE_KEY, orders);
-    trackChangeForBackup();
-    scheduleCloudPush();
-  }
+      trackChangeForBackup();
+      scheduleCloudPush();
+    }
 
     function loadPriceList() {
       priceList = readList(PRICELIST_KEY, DEMO_PRICELIST.map(p => ({ ...p })));
@@ -1108,8 +1105,9 @@
 
     function savePriceListToStorage() {
       writeData(PRICELIST_KEY, priceList);
-    trackChangeForBackup();
-  }
+      trackChangeForBackup();
+      scheduleCloudPush();
+    }
 
     // --- TENDINA LOGO & SEZIONI ---
     function toggleBrandMenu(event) {
@@ -1398,7 +1396,6 @@
                 </span>
               </div>
 
-              <!-- Orario apertura o motivo chiusura/festività -->
               <div class="px-2.5 py-2 rounded-xl text-[11px] font-bold leading-snug ${
                 dayInfo.isOpen
                   ? 'bg-ivory-100 text-slate-700 border border-ivory-200'
@@ -1407,7 +1404,6 @@
                 ${dayInfo.isOpen ? escapeHtml(dayInfo.hours) : `${escapeHtml(dayInfo.label)}`}
               </div>
 
-              <!-- Solo conteggio capi da consegnare e prove -->
               <div class="space-y-2">
                 <div class="rounded-xl p-3 ${dayInfo.isOpen ? 'bg-emerald-50/90 border-emerald-200' : 'bg-white/70 border-ivory-200'} border flex items-center justify-between">
                   <span class="text-xs font-extrabold ${dayInfo.isOpen ? 'text-emerald-950' : 'text-slate-500'}">Da consegnare</span>
@@ -1957,10 +1953,9 @@
     function toWaNumber(phone) {
       const raw = String(phone || '').trim();
       let n = raw.replace(/\D/g, '');
-      if (raw.startsWith('+')) {}
-      else if (n.startsWith('00')) n = n.slice(2);
-      else if (/^3\d{8,9}$/.test(n)) n = '39' + n; // cellulare italiano senza prefisso
-      else if (!/^393\d{8,9}$/.test(n)) return null;
+      if (n.startsWith('00')) n = n.slice(2);
+      else if (/^3\d{8,9}$/.test(n)) n = '39' + n;
+      else if (!raw.startsWith('+') && !/^393\d{8,9}$/.test(n)) return null;
       return n.length >= 8 && n.length <= 15 ? n : null;
     }
 
@@ -2530,6 +2525,7 @@
       }
       closeConfirmModal();
     });
+
     // --- SUPABASE CLOUD SYNC ---
     const SUPABASE_URL = 'https://xebpnphrlazunayqxgjf.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_3xSCeEgtv33_dOIrxha94g_L3M8uHHK';
@@ -2737,16 +2733,11 @@
         .subscribe();
     }
 
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        pullFromSupabase(false);
-      }
-    });
-
     window.addEventListener('online', async () => {
       await pullFromSupabase(false);
       await pushStateToSupabase();
     });
+
     // --- TOAST & ESC ---
     let toastTimeout = null;
     function showToast(msg) {
@@ -2791,18 +2782,19 @@
     loadPriceList();
     updateHeaderShopStatus();
     renderBackupStatus();
+    updateMenuCounters();
     setFilter('Tutti Attivi');
     selectMenuSection('board');
     pullFromSupabase(false);
-    // Se l'app resta aperta fino al giorno dopo, aggiorna "oggi" quando torna visibile
+
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) return;
       updateHeaderShopStatus();
       selectMenuSection(activeSection);
+      pullFromSupabase(false);
     });
-    // Chiede al browser di non cancellare i dati per liberare spazio
+
     navigator.storage?.persist?.();
   </script>
 </body>
 </html>
-
