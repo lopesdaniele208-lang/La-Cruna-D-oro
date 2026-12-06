@@ -48,6 +48,7 @@
       #toast { left: 1rem; right: 1rem; bottom: calc(5.5rem + env(safe-area-inset-bottom)) !important; }
     }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-gold-400/30">
 
@@ -186,6 +187,7 @@
                   <div class="flex gap-3">
                     <button type="button" onclick="closeBrandMenu(); exportBackup();" class="text-xs font-bold text-navy-900 underline underline-offset-4 py-2">Salva backup</button>
                     <button type="button" onclick="closeBrandMenu(); document.getElementById('backupFile').click();" class="text-xs font-bold text-slate-600 underline underline-offset-4 py-2">Ripristina backup</button>
+                    <button type="button" onclick="closeBrandMenu(); promptSupabaseLogin();" class="text-xs font-bold text-gold-600 underline underline-offset-4 py-2">Accedi al Cloud</button>
                   </div>
                   <button
                     type="button"
@@ -909,7 +911,9 @@
 
     function saveShopScheduleToStorage() {
       writeData(SCHEDULE_KEY, shopSchedule);
-    trackChangeForBackup();}
+    trackChangeForBackup();
+    scheduleCloudPush();
+    }
 
     // Calcolo Pasqua e festività nazionali italiane
     function getEasterSunday(year) {
@@ -1083,6 +1087,7 @@
     function saveOrdersToStorage() {
       writeData(STORAGE_KEY, orders);
     trackChangeForBackup();
+    scheduleCloudPush();
   }
 
     function loadPriceList() {
@@ -2406,7 +2411,6 @@
     }
 
     // --- BACKUP ---
-    // --- BACKUP ---
     const BACKUP_META_KEY = 'cruna_d_oro_backup_meta_v1';
 
     function getBackupMeta() {
@@ -2514,6 +2518,107 @@
       }
       closeConfirmModal();
     });
+    // --- SUPABASE CLOUD SYNC ---
+    const SUPABASE_URL = 'https://xebpnphrlazunayqxgjf.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_3xSCeEgtv33_dOIrxha94g_L3M8uHHK';
+    const sbClient = (window.supabase && SUPABASE_URL && !SUPABASE_ANON_KEY.startsWith('INCOLLA_'))
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    let isSyncingFromCloud = false;
+    let cloudSyncTimer = null;
+
+    async function ensureSupabaseSession(email = null, password = null) {
+      if (!sbClient) return null;
+      const { data: { session } } = await sbClient.auth.getSession();
+      if (session) return session;
+      if (!email || !password) return null;
+      const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        showToast('Accesso Supabase non riuscito: controlla email e password');
+        return null;
+      }
+      return data.session;
+    }
+
+    async function promptSupabaseLogin() {
+      if (!sbClient) {
+        showToast('Configura prima SUPABASE_URL e SUPABASE_ANON_KEY in index.html');
+        return;
+      }
+      const email = window.prompt('Email utente negozio (Supabase):');
+      if (!email) return;
+      const password = window.prompt('Password utente negozio:');
+      if (!password) return;
+      const session = await ensureSupabaseSession(email.trim(), password);
+      if (session) {
+        showToast('Connesso a Supabase: sincronizzazione attiva');
+        await pullFromSupabase(true);
+      }
+    }
+
+    async function pushStateToSupabase() {
+      if (!sbClient || isSyncingFromCloud || !navigator.onLine) return;
+      const { data: { session } } = await sbClient.auth.getSession();
+      if (!session) return;
+
+      const rows = [
+        { key: 'orders', payload: orders, updated_at: new Date().toISOString() },
+        { key: 'priceList', payload: priceList, updated_at: new Date().toISOString() },
+        { key: 'shopSchedule', payload: shopSchedule, updated_at: new Date().toISOString() }
+      ];
+
+      const { error } = await sbClient.from('shop_state').upsert(rows, { onConflict: 'key' });
+      if (error) {
+        console.warn('Errore sync verso Supabase:', error.message);
+      }
+    }
+
+    function scheduleCloudPush() {
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = setTimeout(() => {
+        pushStateToSupabase();
+      }, 600);
+    }
+
+    async function pullFromSupabase(forceOverwriteLocal = false) {
+      if (!sbClient || !navigator.onLine) return;
+      const { data: { session } } = await sbClient.auth.getSession();
+      if (!session) return;
+
+      const { data, error } = await sbClient
+        .from('shop_state')
+        .select('key, payload, updated_at');
+
+      if (error || !Array.isArray(data) || data.length === 0) return;
+
+      const byKey = Object.fromEntries(data.map(row => [row.key, row.payload]));
+      isSyncingFromCloud = true;
+      try {
+        if (Array.isArray(byKey.orders) && (forceOverwriteLocal || orders.length === 0)) {
+          orders = byKey.orders;
+          writeData(STORAGE_KEY, orders);
+        }
+        if (Array.isArray(byKey.priceList) && (forceOverwriteLocal || priceList.length === 0)) {
+          priceList = byKey.priceList;
+          writeData(PRICELIST_KEY, priceList);
+        }
+        if (byKey.shopSchedule && byKey.shopSchedule.weeklyHours) {
+          shopSchedule = {
+            weeklyHours: { ...DEFAULT_SHOP_SCHEDULE.weeklyHours, ...byKey.shopSchedule.weeklyHours },
+            customClosures: Array.isArray(byKey.shopSchedule.customClosures) ? byKey.shopSchedule.customClosures : []
+          };
+          writeData(SCHEDULE_KEY, shopSchedule);
+        }
+        updateHeaderShopStatus();
+        renderBackupStatus();
+        if (activeSection === 'pricelist') renderPriceList();
+        else if (activeSection === 'agenda') { renderWeeklyAgenda(); renderCustomClosuresChips(); }
+        else render();
+      } finally {
+        isSyncingFromCloud = false;
+      }
+    }
 
     // --- TOAST & ESC ---
     let toastTimeout = null;
@@ -2561,6 +2666,7 @@
     renderBackupStatus();
     setFilter('Tutti Attivi');
     selectMenuSection('board');
+    pullFromSupabase(false);
     // Se l'app resta aperta fino al giorno dopo, aggiorna "oggi" quando torna visibile
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) return;
