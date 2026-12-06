@@ -1,5 +1,5 @@
 // Cambia il numero di versione ogni volta che pubblichi una modifica
-const CACHE = 'cruna-doro-v3';
+const CACHE = 'cruna-doro-v4';
 const FILES = ['./', './index.html', './app.css', './manifest.json', './icon.svg',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
