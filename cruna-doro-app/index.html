@@ -180,6 +180,19 @@
                     <p class="text-xs text-slate-600">Storico capi già ritirati e saldati</p>
                   </div>
                 </button>
+                <div class="border-t border-slate-100 my-1"></div>
+<button
+  type="button"
+  id="cloudAuthMenuBtn"
+  onclick="handleCloudAuthClick()"
+  class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-50 transition-colors flex items-center gap-2.5"
+>
+  <span id="cloudAuthDot" class="w-2.5 h-2.5 rounded-full bg-slate-300 shrink-0"></span>
+  <div class="min-w-0 flex-1">
+    <div id="cloudAuthLabel" class="text-sm font-bold text-navy-900 truncate">Accedi al Cloud</div>
+    <div id="cloudAuthSub" class="text-[11px] text-slate-500 truncate">Sincronizzazione tra dispositivi</div>
+  </div>
+</button>
               </div>
 
               <div class="bg-ivory-100 px-4 py-2.5 border-t border-ivory-300 space-y-1.5">
@@ -187,7 +200,6 @@
                   <div class="flex gap-3">
                     <button type="button" onclick="closeBrandMenu(); exportBackup();" class="text-xs font-bold text-navy-900 underline underline-offset-4 py-2">Salva backup</button>
                     <button type="button" onclick="closeBrandMenu(); document.getElementById('backupFile').click();" class="text-xs font-bold text-slate-600 underline underline-offset-4 py-2">Ripristina backup</button>
-                    <button type="button" onclick="closeBrandMenu(); promptSupabaseLogin();" class="text-xs font-bold text-gold-600 underline underline-offset-4 py-2">Accedi al Cloud</button>
                   </div>
                   <button
                     type="button"
@@ -2528,6 +2540,23 @@
     let isSyncingFromCloud = false;
     let cloudSyncTimer = null;
 
+    function updateCloudAuthUI(session) {
+      const dot = document.getElementById('cloudAuthDot');
+      const label = document.getElementById('cloudAuthLabel');
+      const sub = document.getElementById('cloudAuthSub');
+      if (!dot || !label || !sub) return;
+
+      if (session && session.user && session.user.email) {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0';
+        label.textContent = session.user.email;
+        sub.textContent = 'Connesso · Tocca per disconnettere';
+      } else {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-300 shrink-0';
+        label.textContent = 'Accedi al Cloud';
+        sub.textContent = 'Sincronizzazione tra dispositivi';
+      }
+    }
+
     async function ensureSupabaseSession(email = null, password = null) {
       if (!sbClient) return null;
       const { data: { session } } = await sbClient.auth.getSession();
@@ -2552,8 +2581,31 @@
       if (!password) return;
       const session = await ensureSupabaseSession(email.trim(), password);
       if (session) {
+        updateCloudAuthUI(session);
         showToast('Connesso a Supabase: sincronizzazione attiva');
         await pullFromSupabase(true);
+      }
+    }
+
+    async function handleCloudAuthClick() {
+      closeBrandMenu();
+      if (!sbClient) {
+        showToast('Configura prima Supabase in index.html');
+        return;
+      }
+      const { data: { session } } = await sbClient.auth.getSession();
+      if (session) {
+        openConfirmModal(
+          'Disconnetti Cloud',
+          `Vuoi disconnettere l'account ${session.user.email} da questo dispositivo? I dati locali resteranno salvati.`,
+          async () => {
+            await sbClient.auth.signOut();
+            updateCloudAuthUI(null);
+            showToast('Disconnesso dal Cloud');
+          }
+        );
+      } else {
+        await promptSupabaseLogin();
       }
     }
 
@@ -2582,9 +2634,10 @@
     }
 
     async function pullFromSupabase(forceOverwriteLocal = false) {
-      if (!sbClient || !navigator.onLine) return;
+      if (!sbClient) return;
       const { data: { session } } = await sbClient.auth.getSession();
-      if (!session) return;
+      updateCloudAuthUI(session);
+      if (!session || !navigator.onLine) return;
 
       const { data, error } = await sbClient
         .from('shop_state')
@@ -2619,7 +2672,6 @@
         isSyncingFromCloud = false;
       }
     }
-
     // --- TOAST & ESC ---
     let toastTimeout = null;
     function showToast(msg) {
