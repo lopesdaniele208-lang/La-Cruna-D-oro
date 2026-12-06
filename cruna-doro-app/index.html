@@ -2609,21 +2609,44 @@
       }
     }
 
+    const LOCAL_SYNC_TS_KEY = 'cruna_doro_last_sync_ts';
+    let realtimeChannel = null;
+
+    function getLocalSyncTimestamps() {
+      try {
+        return JSON.parse(localStorage.getItem(LOCAL_SYNC_TS_KEY) || '{}');
+      } catch {
+        return {};
+      }
+    }
+
+    function setLocalSyncTimestamps(tsMap) {
+      localStorage.setItem(LOCAL_SYNC_TS_KEY, JSON.stringify(tsMap));
+    }
+
     async function pushStateToSupabase() {
       if (!sbClient || isSyncingFromCloud || !navigator.onLine) return;
       const { data: { session } } = await sbClient.auth.getSession();
       if (!session) return;
 
+      const nowIso = new Date().toISOString();
       const rows = [
-        { key: 'orders', payload: orders, updated_at: new Date().toISOString() },
-        { key: 'priceList', payload: priceList, updated_at: new Date().toISOString() },
-        { key: 'shopSchedule', payload: shopSchedule, updated_at: new Date().toISOString() }
+        { key: 'orders', payload: orders, updated_at: nowIso },
+        { key: 'priceList', payload: priceList, updated_at: nowIso },
+        { key: 'shopSchedule', payload: shopSchedule, updated_at: nowIso }
       ];
 
       const { error } = await sbClient.from('shop_state').upsert(rows, { onConflict: 'key' });
       if (error) {
         console.warn('Errore sync verso Supabase:', error.message);
+        return;
       }
+
+      setLocalSyncTimestamps({
+        orders: nowIso,
+        priceList: nowIso,
+        shopSchedule: nowIso
+      });
     }
 
     function scheduleCloudPush() {
@@ -2639,39 +2662,91 @@
       updateCloudAuthUI(session);
       if (!session || !navigator.onLine) return;
 
+      setupSupabaseRealtime();
+
       const { data, error } = await sbClient
         .from('shop_state')
         .select('key, payload, updated_at');
 
       if (error || !Array.isArray(data) || data.length === 0) return;
 
-      const byKey = Object.fromEntries(data.map(row => [row.key, row.payload]));
+      const localTs = getLocalSyncTimestamps();
+      const nextTs = { ...localTs };
+      let hasChanges = false;
+
       isSyncingFromCloud = true;
       try {
-        if (Array.isArray(byKey.orders) && (forceOverwriteLocal || orders.length === 0)) {
-          orders = byKey.orders;
-          writeData(STORAGE_KEY, orders);
+        for (const row of data) {
+          const remoteTime = row.updated_at ? Date.parse(row.updated_at) : 0;
+          const localTime = localTs[row.key] ? Date.parse(localTs[row.key]) : 0;
+          const isRemoteNewer = remoteTime > localTime;
+
+          if (row.key === 'orders' && Array.isArray(row.payload)) {
+            if (forceOverwriteLocal || orders.length === 0 || isRemoteNewer) {
+              orders = row.payload;
+              writeData(STORAGE_KEY, orders);
+              if (row.updated_at) nextTs.orders = row.updated_at;
+              hasChanges = true;
+            }
+          } else if (row.key === 'priceList' && Array.isArray(row.payload)) {
+            if (forceOverwriteLocal || priceList.length === 0 || isRemoteNewer) {
+              priceList = row.payload;
+              writeData(PRICELIST_KEY, priceList);
+              if (row.updated_at) nextTs.priceList = row.updated_at;
+              hasChanges = true;
+            }
+          } else if (row.key === 'shopSchedule' && row.payload && row.payload.weeklyHours) {
+            if (forceOverwriteLocal || isRemoteNewer) {
+              shopSchedule = {
+                weeklyHours: { ...DEFAULT_SHOP_SCHEDULE.weeklyHours, ...row.payload.weeklyHours },
+                customClosures: Array.isArray(row.payload.customClosures) ? row.payload.customClosures : []
+              };
+              writeData(SCHEDULE_KEY, shopSchedule);
+              if (row.updated_at) nextTs.shopSchedule = row.updated_at;
+              hasChanges = true;
+            }
+          }
         }
-        if (Array.isArray(byKey.priceList) && (forceOverwriteLocal || priceList.length === 0)) {
-          priceList = byKey.priceList;
-          writeData(PRICELIST_KEY, priceList);
+
+        if (hasChanges) {
+          setLocalSyncTimestamps(nextTs);
+          updateHeaderShopStatus();
+          renderBackupStatus();
+          if (activeSection === 'pricelist') renderPriceList();
+          else if (activeSection === 'agenda') { renderWeeklyAgenda(); renderCustomClosuresChips(); }
+          else render();
         }
-        if (byKey.shopSchedule && byKey.shopSchedule.weeklyHours) {
-          shopSchedule = {
-            weeklyHours: { ...DEFAULT_SHOP_SCHEDULE.weeklyHours, ...byKey.shopSchedule.weeklyHours },
-            customClosures: Array.isArray(byKey.shopSchedule.customClosures) ? byKey.shopSchedule.customClosures : []
-          };
-          writeData(SCHEDULE_KEY, shopSchedule);
-        }
-        updateHeaderShopStatus();
-        renderBackupStatus();
-        if (activeSection === 'pricelist') renderPriceList();
-        else if (activeSection === 'agenda') { renderWeeklyAgenda(); renderCustomClosuresChips(); }
-        else render();
       } finally {
         isSyncingFromCloud = false;
       }
     }
+
+    function setupSupabaseRealtime() {
+      if (!sbClient || realtimeChannel) return;
+      realtimeChannel = sbClient
+        .channel('shop-state-live')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'shop_state' },
+          () => {
+            if (!isSyncingFromCloud) {
+              pullFromSupabase(false);
+            }
+          }
+        )
+        .subscribe();
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        pullFromSupabase(false);
+      }
+    });
+
+    window.addEventListener('online', async () => {
+      await pullFromSupabase(false);
+      await pushStateToSupabase();
+    });
     // --- TOAST & ESC ---
     let toastTimeout = null;
     function showToast(msg) {
